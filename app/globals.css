@@ -355,6 +355,41 @@ label.field {
   color: var(--ink-soft);
 }
 
+/* 질문 채팅 */
+.chat {
+  margin-top: 32px;
+  padding: 18px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+.chat-title {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.bubble {
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 15px;
+  white-space: pre-wrap;
+}
+.bubble-user {
+  align-self: flex-end;
+  background: var(--ink);
+  color: #fff;
+}
+.bubble-model {
+  align-self: flex-start;
+  background: var(--paper);
+}
+
 /* 결과가 나타나는 순간 한 번만 */
 @media (prefers-reduced-motion: no-preference) {
   .mark-red .mark-level {

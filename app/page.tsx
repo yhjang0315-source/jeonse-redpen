@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { AddressStep, type AddressInput } from '@/components/AddressStep';
+import { ChatPanel } from '@/components/ChatPanel';
 import { LookupCards, type Lookup } from '@/components/LookupCards';
 import { RegistryGuide, type RegistryResult } from '@/components/RegistryGuide';
 import { ResultView } from '@/components/ResultView';
@@ -124,7 +125,12 @@ export default function Home() {
 
       {signals && (
         <section className="step">
-          <ResultView signals={signals} />
+          <ResultView signals={signals}>
+            <ChatPanel
+              signals={signals}
+              facts={{ deposit: input!.deposit, building: lookup!.building, price: lookup!.price, registry: registry!.registry }}
+            />
+          </ResultView>
         </section>
       )}
     </main>
