@@ -1,0 +1,168 @@
+import { formatWon } from '../money';
+import type { AssessInput, Level, Signal } from '../types';
+
+const RATIO_GREEN = 0.6;
+const RATIO_YELLOW = 0.7;
+const RECENT_TRANSFER_DAYS = 90;
+const DAY_MS = 86_400_000;
+
+const ORDER: Record<Level, number> = { red: 0, yellow: 1, info: 2, green: 3 };
+
+export function assess(input: AssessInput): Signal[] {
+  const { deposit, registry, ownerMatch, building, price, today } = input;
+  const out: Signal[] = [];
+
+  // 빚 + 보증금 비율
+  const debt = registry.mortgages.reduce((sum, m) => sum + m.maxClaim, 0);
+  if (price) {
+    const ratio = (debt + deposit) / price.value;
+    const pct = Math.round(ratio * 100);
+    const level: Level = ratio <= RATIO_GREEN ? 'green' : ratio <= RATIO_YELLOW ? 'yellow' : 'red';
+    out.push({
+      id: 'debtRatio',
+      level,
+      title: `빚+보증금이 시세의 ${pct}%`,
+      plain:
+        level === 'green'
+          ? '집값에 비해 빚과 보증금 합계가 낮은 편이에요.'
+          : level === 'yellow'
+            ? '집값이 조금만 떨어져도 보증금을 다 돌려받기 어려울 수 있어요.'
+            : '집이 경매로 넘어가면 보증금 일부를 못 돌려받을 수 있어요.',
+      evidence: [
+        ...registry.mortgages.map((m) => m.line),
+        `근저당 채권최고액 합계 ${formatWon(debt)} + 보증금 ${formatWon(deposit)}`,
+        `시세 ${formatWon(price.value)} (${price.note})`,
+        ...(price.basis === 'official' ? ['기준: 공시가격 추정 (실거래가 없음)'] : []),
+      ],
+      todo:
+        level === 'green'
+          ? '계약 직전에 등기부를 다시 떼서 새 빚이 생기지 않았는지 확인하세요.'
+          : '보증금을 낮추거나 전세보증보험 가입이 되는지 먼저 확인하세요.',
+    });
+  } else {
+    out.push({
+      id: 'noPrice',
+      level: 'yellow',
+      title: '시세를 찾지 못했어요',
+      plain: '주변 거래 기록이 없어 빚+보증금이 집값의 몇 %인지 계산하지 못했어요.',
+      evidence: [`근저당 채권최고액 합계 ${formatWon(debt)} + 보증금 ${formatWon(deposit)}`],
+      todo: '부동산 여러 곳에 매매 시세를 물어보고, 빚+보증금이 시세의 70%를 넘지 않는지 직접 계산해 보세요.',
+    });
+  }
+
+  // 갑구 권리 제한
+  if (registry.restrictions.length) {
+    const kinds = [...new Set(registry.restrictions.map((r) => r.kind))].join(', ');
+    out.push({
+      id: 'restriction',
+      level: 'red',
+      title: `${kinds} 기록이 있어요`,
+      plain: '집주인의 빚 문제로 집이 묶여 있거나 처분될 수 있다는 뜻이에요.',
+      evidence: registry.restrictions.map((r) => r.line),
+      todo: '이 기록이 지워지기 전에는 계약하지 않는 것이 안전해요. 꼭 해야 한다면 말소를 계약 조건(특약)으로 넣으세요.',
+    });
+  }
+
+  if (building) {
+    // 위반건축물
+    if (building.isViolation === true) {
+      out.push({
+        id: 'violation',
+        level: 'red',
+        title: '위반건축물로 등록돼 있어요',
+        plain: '불법 증축 등이 있어서 전세보증보험 가입이나 전세대출이 거절될 수 있어요.',
+        evidence: ['건축물대장: 위반건축물 표시'],
+        todo: '보증보험·대출이 되는지 먼저 확인하고, 안 되면 계약을 다시 생각해 보세요.',
+      });
+    } else if (building.isViolation === null) {
+      out.push({
+        id: 'violation',
+        level: 'yellow',
+        title: '위반건축물 여부를 확인하지 못했어요',
+        plain: '자동 조회로는 위반건축물인지 알 수 없었어요.',
+        evidence: ['건축물대장 자동 조회 결과에 위반 여부 없음'],
+        todo: '정부24에서 건축물대장을 떼서 상단에 "위반건축물" 표시가 있는지 확인하세요.',
+      });
+    }
+
+    // 용도
+    if (building.isOfficetel) {
+      out.push({
+        id: 'officetel',
+        level: 'info',
+        title: '오피스텔이에요',
+        plain: '서류상 업무시설이라 주거용으로 쓰는지에 따라 전입신고·보증보험이 달라져요.',
+        evidence: [`건축물대장 용도: ${building.usage}`],
+        todo: '전입신고가 가능한지, 집주인이 주거용으로 신고했는지 계약 전에 물어보세요.',
+      });
+    } else if (!/주택|아파트|다세대|연립|다가구/.test(building.usage)) {
+      out.push({
+        id: 'nonResidential',
+        level: 'yellow',
+        title: '주택이 아닌 용도예요',
+        plain: '서류상 주택이 아니라서 전세대출이나 보증보험이 안 될 수 있어요.',
+        evidence: [`건축물대장 용도: ${building.usage}`],
+        todo: '전세대출·보증보험 가능 여부를 은행과 보증기관에 먼저 확인하세요.',
+      });
+    }
+
+    if (building.isMultiFamily) {
+      out.push({
+        id: 'multiFamily',
+        level: 'yellow',
+        title: '다가구주택이에요',
+        plain: '먼저 들어온 다른 세입자들의 보증금은 등기부에 나오지 않아서, 실제 빚이 더 클 수 있어요.',
+        evidence: [`건축물대장 용도: ${building.usage}`],
+        todo: '집주인에게 다른 세입자 보증금 합계를 묻고, 주민센터에서 확정일자 부여현황을 확인하세요.',
+      });
+    }
+  }
+
+  // 최근 소유권 이전
+  const latest = registry.owners.map((o) => o.acquiredAt).sort().at(-1);
+  if (latest) {
+    const days = Math.floor((today.getTime() - new Date(latest).getTime()) / DAY_MS);
+    if (days >= 0 && days <= RECENT_TRANSFER_DAYS) {
+      out.push({
+        id: 'recentTransfer',
+        level: 'yellow',
+        title: `최근 ${days}일 안에 집주인이 바뀌었어요`,
+        plain: '전세사기에서 자주 보이는 패턴이에요. 새 집주인이 보증금을 돌려줄 능력이 있는지 알기 어려워요.',
+        evidence: [`현 소유자 등기 접수일: ${latest}`],
+        todo: '새 집주인의 다른 보유 주택과 세금 체납 여부(국세·지방세 완납증명서)를 요청해 보세요.',
+      });
+    }
+  }
+
+  // 소유자 일치
+  if (ownerMatch === false) {
+    out.push({
+      id: 'ownerMatch',
+      level: 'red',
+      title: '계약 상대가 집주인이 아니에요',
+      plain: '입력한 이름이 등기부의 소유자와 달라요. 대리인이라면 위임 서류가 꼭 필요해요.',
+      evidence: ['등기부 소유자와 입력한 이름이 다름'],
+      todo: '집주인 본인과 계약하거나, 인감증명서가 붙은 위임장을 확인하고 집주인과 직접 통화하세요.',
+    });
+  } else if (ownerMatch === null) {
+    out.push({
+      id: 'ownerMatch',
+      level: 'yellow',
+      title: '계약 상대가 집주인인지 확인하세요',
+      plain: '계약하는 사람이 등기부의 소유자와 같은 사람이어야 해요.',
+      evidence: [],
+      todo: '계약서의 임대인 이름을 등기부 갑구의 소유자 이름과 비교하고, 신분증도 확인하세요.',
+    });
+  } else {
+    out.push({
+      id: 'ownerMatch',
+      level: 'green',
+      title: '계약 상대가 등기부 소유자와 같아요',
+      plain: '입력한 이름이 등기부의 소유자와 일치해요.',
+      evidence: ['등기부 소유자와 입력한 이름이 같음'],
+      todo: '계약 당일 신분증으로 본인인지 한 번 더 확인하세요.',
+    });
+  }
+
+  return out.sort((a, b) => ORDER[a.level] - ORDER[b.level]);
+}
