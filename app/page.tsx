@@ -1,69 +1,132 @@
-import Image from "next/image";
+'use client';
+
+import { useMemo, useState } from 'react';
+import { AddressStep, type AddressInput } from '@/components/AddressStep';
+import { LookupCards, type Lookup } from '@/components/LookupCards';
+import { RegistryGuide, type RegistryResult } from '@/components/RegistryGuide';
+import { ResultView } from '@/components/ResultView';
+import { DEMO_CASES } from '@/lib/demo/fixtures';
+import { formatWon } from '@/lib/money';
+import { assess } from '@/lib/rules/assess';
 
 export default function Home() {
+  const [input, setInput] = useState<AddressInput | null>(null);
+  const [lookup, setLookup] = useState<Lookup | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [registry, setRegistry] = useState<RegistryResult | null>(null);
+  const [isDemo, setIsDemo] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
+
+  async function runLookup(v: AddressInput) {
+    setInput(v);
+    setRegistry(null);
+    setLookup(null);
+    setLoading(true);
+    const { admCd, bun, ji, jibunAddr } = v.address;
+    const qs = new URLSearchParams({ admCd, bun, ji, jibunAddr, unit: v.unit });
+    try {
+      const res = await fetch(`/api/lookup?${qs}`);
+      setLookup(res.ok ? await res.json() : { building: null, price: null, failures: ['building', 'price'] });
+    } catch {
+      setLookup({ building: null, price: null, failures: ['building', 'price'] });
+    }
+    setLoading(false);
+  }
+
+  function runDemo(id: 'risky' | 'safe') {
+    const c = DEMO_CASES.find((d) => d.id === id)!;
+    setIsDemo(true);
+    setInput({ address: c.address, unit: c.unit, deposit: c.deposit, contractName: '' });
+    setLookup({ building: c.building, price: c.price, failures: [] });
+    setRegistry({ registry: c.registry, ownerMatch: c.ownerMatch });
+  }
+
+  function reset() {
+    setIsDemo(false);
+    setInput(null);
+    setLookup(null);
+    setRegistry(null);
+    setResetKey((k) => k + 1);
+  }
+
+  const signals = useMemo(
+    () =>
+      input && lookup && registry
+        ? assess({
+            deposit: input.deposit,
+            registry: registry.registry,
+            ownerMatch: registry.ownerMatch,
+            building: lookup.building,
+            price: lookup.price,
+            today: new Date(),
+          })
+        : null,
+    [input, lookup, registry],
+  );
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <main className="page">
+      <header className="masthead">
+        <h1>
+          전세 계약 전, <span className="underline-pen">서류에 빨간펜</span>
+        </h1>
+        <p>
+          주소와 등기부등본만 있으면 보증금을 잃을 수 있는 신호를 찾아 쉬운 말로 풀어 드려요. 판정은 정해진 기준으로 하고, AI는
+          서류를 읽고 설명하는 일만 해요.
+        </p>
+        <div className="demo-row">
+          <span>서류 없이 먼저 보기:</span>
+          <button className="btn btn-quiet" type="button" onClick={() => runDemo('risky')}>
+            위험한 집 예시
+          </button>
+          <button className="btn btn-quiet" type="button" onClick={() => runDemo('safe')}>
+            안전한 집 예시
+          </button>
+          {(input || isDemo) && (
+            <button className="btn btn-quiet" type="button" onClick={reset}>
+              처음부터
+            </button>
+          )}
+        </div>
+      </header>
+
+      {!isDemo && (
+        <section className="step" aria-labelledby="s1">
+          <h2 id="s1" className="step-title">
+            <span className="step-no">1</span>집과 계약 조건
+          </h2>
+          <AddressStep key={resetKey} onDone={runLookup} />
+        </section>
+      )}
+
+      {(loading || lookup) && input && (
+        <section className="step" aria-labelledby="s2">
+          <h2 id="s2" className="step-title">
+            <span className="step-no">2</span>공공데이터 자동 조회
+          </h2>
+          <p className="step-hint">
+            {input.address.roadAddr} {input.unit && `${input.unit}호`}, 보증금 {formatWon(input.deposit)}
+            {isDemo && ' (가상 예시)'}
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+          {loading ? <p className="notice">건축물대장과 실거래가를 불러오고 있어요…</p> : lookup && <LookupCards lookup={lookup} />}
+        </section>
+      )}
+
+      {lookup && input && !isDemo && !registry && (
+        <section className="step" aria-labelledby="s3">
+          <h2 id="s3" className="step-title">
+            <span className="step-no">3</span>등기부등본 올리기
+          </h2>
+          <p className="step-hint">빚(근저당)과 소유자는 등기부에만 나와요. 직접 떼서 올려 주세요.</p>
+          <RegistryGuide address={input.address.roadAddr} contractName={input.contractName} onDone={setRegistry} />
+        </section>
+      )}
+
+      {signals && (
+        <section className="step">
+          <ResultView signals={signals} />
+        </section>
+      )}
+    </main>
   );
 }
