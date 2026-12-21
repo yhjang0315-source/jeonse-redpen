@@ -140,3 +140,12 @@ describe('review fixes: no pointless retries, bounded latency', () => {
     }
   });
 });
+
+describe('연립다세대 endpoint (live: old RTMSDataSvcRHTrade answers SERVICE_KEY_IS_NOT_REGISTERED)', () => {
+  it('calls RTMSDataSvcRHTrade2', async () => {
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () => new Response('<response><header><resultCode>000</resultCode></header></response>'));
+    vi.stubGlobal('fetch', fetchMock);
+    await getTrades('1150010300', 'rh', '화곡동', 1);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/RTMSDataSvcRHTrade2/getRTMSDataSvcRHTrade2?');
+  });
+});

@@ -4,7 +4,7 @@ import { FinalError, withRetry } from './retry';
 // 국토교통부 실거래가 (공공데이터포털). 엔드포인트는 첫 실제 호출 때 확인.
 const ENDPOINT: Record<TradeKind, string> = {
   apt: 'RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade',
-  rh: 'RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade',
+  rh: 'RTMSDataSvcRHTrade2/getRTMSDataSvcRHTrade2',
   sh: 'RTMSDataSvcSHTrade/getRTMSDataSvcSHTrade',
   offi: 'RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade',
 };
