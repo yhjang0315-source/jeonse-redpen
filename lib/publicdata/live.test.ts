@@ -104,3 +104,39 @@ describe('전유 lookup is optional', () => {
     expect(b?.areaM2).toBeNull();
   }, 20_000);
 });
+
+describe('review fixes: no pointless retries, bounded latency', () => {
+  it('does not retry a resultCode error (key/quota errors never succeed on retry)', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ response: { header: { resultCode: '30', resultMsg: 'SERVICE KEY IS NOT REGISTERED' } } })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(getBuilding('1171010100', '0019', '0000')).rejects.toThrow('building 30');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry a trades resultCode error', async () => {
+    const fetchMock = vi.fn(async () => new Response('<response><header><resultCode>22</resultCode></header></response>'));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(getTrades('1171010100', 'apt', '잠실동', 1)).rejects.toThrow('trades 22');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up on the 전유 area after 15 s and still returns the 표제부 result', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string) => (String(url).includes('getBrTitleInfo') ? Promise.resolve(ok(title)) : new Promise<Response>(() => {}))),
+      );
+      const p = getBuilding('1171010100', '0019', '0000', '1001', '101');
+      await vi.advanceTimersByTimeAsync(15_000);
+      const b = await p;
+      expect(b?.usage).toBe('공동주택(아파트)');
+      expect(b?.areaM2).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

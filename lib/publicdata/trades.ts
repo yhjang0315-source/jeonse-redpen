@@ -1,5 +1,5 @@
 import type { Trade, TradeKind } from '../price';
-import { withRetry } from './retry';
+import { FinalError, withRetry } from './retry';
 
 // 국토교통부 실거래가 (공공데이터포털). 엔드포인트는 첫 실제 호출 때 확인.
 const ENDPOINT: Record<TradeKind, string> = {
@@ -18,7 +18,8 @@ function items(xml: string): Record<string, string>[] {
 export function parseTrades(xml: string, jibunAddr: string): Trade[] {
   // 공공데이터포털은 키 오류·한도 초과도 HTTP 200으로 준다.
   const code = xml.match(/<resultCode>([^<]*)<\/resultCode>/)?.[1];
-  if (code !== '000' && code !== '00') throw new Error(`trades ${code ?? 'error body'}`);
+  if (code === undefined) throw new Error('trades error body');
+  if (code !== '000' && code !== '00') throw new FinalError(`trades ${code}`);
   return items(xml)
     .filter((it) => it.umdNm && jibunAddr.includes(it.umdNm))
     .map((it) => ({
@@ -47,7 +48,7 @@ export async function getTrades(admCd: string, kind: TradeKind, jibunAddr: strin
       });
       const url = `https://apis.data.go.kr/1613000/${ENDPOINT[kind]}?serviceKey=${process.env.DATA_GO_KR_KEY}&${params}`;
       return withRetry(async () => {
-        const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+        const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
         if (!res.ok) throw new Error(`trades ${res.status}`);
         return parseTrades(await res.text(), jibunAddr);
       });

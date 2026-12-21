@@ -1,5 +1,5 @@
 import type { BuildingInfo } from '../types';
-import { withRetry } from './retry';
+import { FinalError, withDeadline, withRetry } from './retry';
 
 // 국토교통부 건축HUB 건축물대장정보 (공공데이터포털). 필드명은 첫 실제 호출 때 확인.
 const BASE = 'https://apis.data.go.kr/1613000/BldRgstHubService';
@@ -30,7 +30,7 @@ async function fetchPage(
   });
   return withRetry(async () => {
     const res = await fetch(`${BASE}/${op}?serviceKey=${process.env.DATA_GO_KR_KEY}&${params}`, {
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) throw new Error(`building ${res.status}`);
     const body = await res.json();
@@ -75,7 +75,8 @@ async function fetchUnitRows(admCd: string, bun: string, ji: string, unit: strin
 // 공공데이터포털은 키 오류·한도 초과도 HTTP 200으로 준다.
 export function assertBuildingOk(body: { response?: { header?: { resultCode?: string; resultMsg?: string } } }) {
   const code = body?.response?.header?.resultCode;
-  if (code !== '00') throw new Error(`building ${code}: ${body?.response?.header?.resultMsg ?? 'unknown'}`);
+  if (code === undefined) throw new Error('building: no result code');
+  if (code !== '00') throw new FinalError(`building ${code}: ${body?.response?.header?.resultMsg ?? 'unknown'}`);
 }
 
 const digits = (v: unknown) => String(v ?? '').replace(/\D/g, '');
@@ -113,7 +114,13 @@ export async function getBuilding(
   const [title, units] = await Promise.all([
     fetchItems('getBrTitleInfo', admCd, bun, ji),
     // 전유면적은 시세 비교에만 쓰므로, 못 가져와도 표제부 결과는 살린다.
-    unit ? fetchUnitRows(admCd, bun, ji, unit, dong).catch((): Item[] => []) : Promise.resolve([]),
+    unit
+      ? withDeadline(
+          fetchUnitRows(admCd, bun, ji, unit, dong).catch((): Item[] => []),
+          15_000,
+          [] as Item[],
+        )
+      : Promise.resolve([]),
   ]);
   return toBuildingInfo(title, units, unit, dong);
 }

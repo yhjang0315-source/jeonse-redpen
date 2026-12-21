@@ -26,7 +26,7 @@ export default function Home() {
     const { admCd, bun, ji, jibunAddr } = v.address;
     const qs = new URLSearchParams({ admCd, bun, ji, jibunAddr, dong: v.dong, unit: v.unit });
     try {
-      const res = await fetch(`/api/lookup?${qs}`);
+      const res = await fetch(`/api/lookup?${qs}`, { signal: AbortSignal.timeout(65_000) });
       setLookup(res.ok ? await res.json() : { building: null, price: null, failures: ['building', 'price'] });
     } catch {
       setLookup({ building: null, price: null, failures: ['building', 'price'] });

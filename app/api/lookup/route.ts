@@ -4,6 +4,9 @@ import { getOfficialPrice } from '@/lib/publicdata/officialPrice';
 import { getTrades } from '@/lib/publicdata/trades';
 import type { BuildingInfo } from '@/lib/types';
 
+// 공공데이터포털이 느릴 때 재시도까지 기다릴 수 있게 한다.
+export const maxDuration = 60;
+
 export async function GET(request: Request) {
   const p = new URL(request.url).searchParams;
   const admCd = p.get('admCd') ?? '';
