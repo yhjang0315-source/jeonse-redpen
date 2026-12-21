@@ -50,8 +50,7 @@ describe('gemini fallback', () => {
       const p = askJson('p', {}).catch((e: Error) => e);
       await vi.advanceTimersByTimeAsync(60_000);
       expect(String(await p)).toContain('503');
-      expect(generateContent.mock.calls.length).toBeGreaterThanOrEqual(5);
-      expect(generateContent.mock.calls.length).toBeLessThanOrEqual(6);
+      expect(generateContent).toHaveBeenCalledTimes(6);
     } finally {
       vi.useRealTimers();
     }
@@ -61,5 +60,52 @@ describe('gemini fallback', () => {
     generateContent.mockResolvedValueOnce({ text: 'null' });
     await askJson('p', {});
     expect(generateContent.mock.calls[0][0].config.httpOptions.timeout).toBeGreaterThan(0);
+  });
+
+  it('retries 500 INTERNAL', async () => {
+    const internal = Object.assign(new Error('{"error":{"code":500,"status":"INTERNAL"}}'), { status: 500 });
+    generateContent.mockRejectedValueOnce(internal).mockResolvedValueOnce({ text: '{"ok":2}' });
+    await expect(askJson('p', {})).resolves.toEqual({ ok: 2 });
+  });
+
+  it('retries the SDK client timeout (AbortError with no status)', async () => {
+    generateContent
+      .mockRejectedValueOnce(new DOMException('This operation was aborted', 'AbortError'))
+      .mockResolvedValueOnce({ text: '{"ok":3}' });
+    await expect(askJson('p', {})).resolves.toEqual({ ok: 3 });
+  });
+
+  it('skips a fallback model that answers 404 instead of giving up', async () => {
+    const missing = Object.assign(new Error('{"error":{"code":404,"status":"NOT_FOUND"}}'), { status: 404 });
+    generateContent
+      .mockRejectedValueOnce(busy())
+      .mockRejectedValueOnce(missing)
+      .mockResolvedValueOnce({ text: '{"ok":4}' });
+    await expect(askJson('p', {})).resolves.toEqual({ ok: 4 });
+  });
+
+  it('a 404 on the first (configured) model is not retried', async () => {
+    generateContent.mockRejectedValue(Object.assign(new Error('{"error":{"code":404}}'), { status: 404 }));
+    await expect(askJson('p', {})).rejects.toThrow('404');
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops before the time budget when calls hang until the timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      generateContent.mockImplementation(() => new Promise((_, rej) => setTimeout(() => rej(busy()), 20_000)));
+      const p = askJson('p', {}).catch((e: Error) => e);
+      await vi.advanceTimersByTimeAsync(120_000);
+      await p;
+      expect(generateContent).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives an attached file a longer timeout', async () => {
+    generateContent.mockResolvedValueOnce({ text: 'null' });
+    await askJson('p', {}, { mime: 'application/pdf', data: new Uint8Array([1]) });
+    expect(generateContent.mock.calls[0][0].config.httpOptions.timeout).toBeGreaterThanOrEqual(35_000);
   });
 });
