@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 전세 빨간펜
 
-## Getting Started
+전세 계약 전에 주소와 등기부등본만으로 보증금을 잃을 수 있는 신호를 찾고, 쉬운 말로 풀어 주는 AI 서비스입니다.
 
-First, run the development server:
+- 체험 URL: (배포 후 기재)
+- 출품: 세종사이버대학교 「일상을 바꿀 생성형 AI·AI 에이전트 활용 공모전」
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## 무엇을 하나요
+
+1. **주소 입력** → 행정안전부 도로명주소 API로 정확한 지번을 찾습니다.
+2. **공공데이터 자동 조회** → 건축물대장(용도·면적), 최근 12개월 실거래가, 공시가격을 불러옵니다.
+3. **등기부등본 업로드** → 인터넷등기소에서 직접 열람(700원)한 PDF를 올립니다. 서버에서 이름·주민번호를 가린 뒤 Gemini가 소유자, 압류·가압류, 근저당을 읽어냅니다.
+4. **빨간펜 점검 결과** → 정해진 기준으로 위험·주의·통과를 판정하고, 항목마다 "쉬운 말 / 근거 / 할 일"과 용어 풀이를 보여 줍니다.
+5. **질문 채팅** → 결과를 바탕으로 궁금한 점을 AI에게 이어서 물을 수 있습니다.
+
+서류가 없어도 첫 화면의 "위험한 집 예시", "안전한 집 예시"로 전체 흐름을 볼 수 있습니다(가상 데이터).
+
+## 처리 흐름
+
+```
+주소 ─► 도로명주소 API ─► 법정동코드·번지
+                         ├─► 건축물대장 API ─► 용도·면적
+                         ├─► 실거래가 API ──► 같은 동·비슷한 면적 중앙값 ─┐
+                         └─► 공시가격 API ──► (거래 없을 때) × 1.26 ───────┤
+등기부 PDF ─► 텍스트 추출 ─► 이름·주민번호 가림 ─► Gemini 구조화 추출 ─────┤
+                                                                         ▼
+                                             규칙 판정 (lib/rules/assess.ts)
+                                                                         ▼
+                                       결과 카드 + 용어 풀이 + Gemini 질문 채팅
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+AI는 위험 등급을 정하지 않습니다. 판정은 아래 기준의 코드가 하고, AI는 서류를 읽고 설명하는 일만 합니다.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| 신호 | 기준 |
+|---|---|
+| 빚+보증금 비율 | (근저당 채권최고액 합계 + 보증금) ÷ 시세: 60% 이하 통과, 70% 이하 주의, 초과 위험 |
+| 갑구 권리 제한 | 압류, 가압류, 가처분, 경매개시결정, 가등기, 신탁 → 위험 |
+| 위반건축물 | 표시 있음 → 위험, 확인 불가 → 주의(정부24 확인 안내) |
+| 주택 아닌 용도 | 근린생활시설 등 → 주의 / 오피스텔 → 참고 안내 |
+| 최근 소유권 이전 | 90일 이내 → 주의 |
+| 소유자 일치 | 계약 상대 이름이 등기부와 다름 → 위험 |
+| 다가구주택 | 선순위 임차보증금 확인 필요 → 주의 |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 실행 방법
 
-## Learn More
+```bash
+npm install
+cp .env.example .env.local   # 키 입력
+npm run dev                  # http://localhost:3000
+npm test                     # 단위 테스트
+```
 
-To learn more about Next.js, take a look at the following resources:
+필요한 키는 `.env.example`에 있습니다. 공시가격(VWORLD_KEY)은 선택입니다.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 개인정보
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- 업로드한 PDF는 요청을 처리하는 동안 메모리에서만 쓰고 저장하지 않습니다.
+- 텍스트가 있는 PDF는 이름·주민번호를 서버에서 가린 뒤 AI에 보냅니다.
+- 사진처럼 저장된 PDF는 가릴 수 없어서, 사용자가 동의할 때만 원본을 AI에 보냅니다.
 
-## Deploy on Vercel
+## 기술
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Next.js 16 (App Router, TypeScript), Google Gemini API (`@google/genai`), unpdf, Vitest, Vercel(서울 리전).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 데이터 출처
+
+행정안전부 도로명주소 API, 국토교통부 건축물대장·실거래가 (공공데이터포털), 공동주택·개별주택 공시가격 (VWorld), Google Gemini.
+
+## 한계
+
+참고용 정보이며 법률 조언이 아닙니다. 전세보증보험 가입 가능 여부, 선순위 임차인, 집주인 세금 체납은 직접 확인해야 합니다.
