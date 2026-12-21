@@ -92,3 +92,15 @@ describe('전유 query narrowing (live: dongNm wants "101동", hoNm wants "1001"
     expect(expos[0].searchParams.get('hoNm')).toBe('1001');
   });
 });
+
+describe('전유 lookup is optional', () => {
+  it('keeps the 표제부 result when the 전유 query keeps failing', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => (String(url).includes('getBrTitleInfo') ? ok(title) : new Response('', { status: 503 }))),
+    );
+    const b = await getBuilding('1171010100', '0019', '0000', '1001', '101');
+    expect(b?.usage).toBe('공동주택(아파트)');
+    expect(b?.areaM2).toBeNull();
+  }, 20_000);
+});

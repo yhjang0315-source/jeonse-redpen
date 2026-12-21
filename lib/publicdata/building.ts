@@ -112,7 +112,8 @@ export async function getBuilding(
 ): Promise<BuildingInfo | null> {
   const [title, units] = await Promise.all([
     fetchItems('getBrTitleInfo', admCd, bun, ji),
-    unit ? fetchUnitRows(admCd, bun, ji, unit, dong) : Promise.resolve([]),
+    // 전유면적은 시세 비교에만 쓰므로, 못 가져와도 표제부 결과는 살린다.
+    unit ? fetchUnitRows(admCd, bun, ji, unit, dong).catch((): Item[] => []) : Promise.resolve([]),
   ]);
   return toBuildingInfo(title, units, unit, dong);
 }
