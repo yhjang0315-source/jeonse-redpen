@@ -1,0 +1,32 @@
+import { extractText, getDocumentProxy } from 'unpdf';
+
+export async function extractPdfText(buf: Uint8Array): Promise<string> {
+  const pdf = await getDocumentProxy(buf);
+  const { text } = await extractText(pdf, { mergePages: true });
+  return text;
+}
+
+export function hasTextLayer(text: string): boolean {
+  return text.replace(/\s/g, '').length >= 200;
+}
+
+// 갑구의 "소유자 홍길동 800101-*******", "공유자 지분 2분의 1 홍길동 800101-*******"
+const OWNER_RE = /(?:소유자|공유자)(?:\s+지분\s+\S+\s+\S+)?\s+([가-힣]{2,5})\s+\d{6}-[\d*]{7}/g;
+
+export function findOwnerNames(text: string): string[] {
+  return [...text.matchAll(OWNER_RE)].map((m) => m[1]);
+}
+
+export function maskPersonal(text: string, names: string[]): string {
+  let out = text.replace(/\d{6}-[\d*]{7}/g, '******-*******');
+  names.forEach((name, i) => {
+    out = out.split(name).join(`소유자${String.fromCharCode(65 + i)}`);
+  });
+  return out;
+}
+
+export function namesMatch(owners: string[], contractName: string): boolean | null {
+  const name = contractName.replace(/\s/g, '');
+  if (!name) return null;
+  return owners.includes(name);
+}
