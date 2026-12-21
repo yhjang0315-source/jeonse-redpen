@@ -14,6 +14,9 @@ const SYSTEM = `당신은 전세 계약을 앞둔 사회초년생을 돕는 상�
 - 법률 판단이 필요하거나 모르는 내용은 공인중개사, 대한법률구조공단(국번 없이 132), 주택도시보증공사(HUG) 상담을 권하세요.
 - 점검 결과와 서류 사실에 없는 내용을 지어내지 마세요.`;
 
+// Gemini가 바쁠 때 다른 모델로 다시 묻는 시간까지 기다린다.
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   let body: { signals?: unknown; facts?: unknown; messages?: Msg[] };
   try {

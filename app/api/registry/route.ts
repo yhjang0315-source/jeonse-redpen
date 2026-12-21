@@ -10,6 +10,9 @@ const CANCELLED = '"말소사항 포함"으로 발급된 등기부예요. 인터
 
 const error = (message: string) => Response.json({ status: 'error', message });
 
+// Gemini가 바쁠 때 다른 모델로 다시 묻는 시간까지 기다린다.
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   const form = await request.formData();
   const file = form.get('file');
@@ -48,7 +51,8 @@ export async function POST(request: Request) {
   let raw: { isRegistry?: boolean; includesCancelled?: boolean } | null;
   try {
     raw = await askJson(prompt, REGISTRY_SCHEMA, attachment);
-  } catch {
+  } catch (e) {
+    console.error('registry AI failed:', String((e as Error).message).slice(0, 300));
     return error('AI 분석에 실패했어요. 잠시 후 다시 시도해 주세요.');
   }
   if (raw?.isRegistry === false) return error(NOT_REGISTRY);
