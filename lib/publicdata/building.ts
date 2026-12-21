@@ -20,19 +20,35 @@ async function fetchItems(op: string, admCd: string, bun: string, ji: string): P
     signal: AbortSignal.timeout(5000),
   });
   if (!res.ok) throw new Error(`building ${res.status}`);
-  const item = (await res.json())?.response?.body?.items?.item;
+  const body = await res.json();
+  assertBuildingOk(body);
+  const item = body?.response?.body?.items?.item;
   return Array.isArray(item) ? item : item ? [item] : [];
 }
 
-export function toBuildingInfo(title: Item[], units: Item[], unit?: string): BuildingInfo | null {
-  const main = title[0];
+// 공공데이터포털은 키 오류·한도 초과도 HTTP 200으로 준다.
+export function assertBuildingOk(body: { response?: { header?: { resultCode?: string; resultMsg?: string } } }) {
+  const code = body?.response?.header?.resultCode;
+  if (code !== '00') throw new Error(`building ${code}: ${body?.response?.header?.resultMsg ?? 'unknown'}`);
+}
+
+const digits = (v: unknown) => String(v ?? '').replace(/\D/g, '');
+
+export function toBuildingInfo(title: Item[], units: Item[], unit?: string, dong?: string): BuildingInfo | null {
+  const d = digits(dong);
+  const main = (d ? title.find((t) => digits(t.dongNm) === d) : undefined) ?? title[0];
   if (!main) return null;
   const usage = String(main.mainPurpsCdNm ?? '') + (main.etcPurps ? `(${main.etcPurps})` : '');
-  const ho = unit?.replace(/\D/g, '');
+  const ho = digits(unit);
   const mine = ho
-    ? units.filter((u) => String(u.hoNm ?? '').replace(/\D/g, '') === ho && String(u.exposPubuseGbCdNm ?? '').includes('전유'))
-    : [];
-  const area = mine.reduce((s, u) => s + Number(u.area ?? 0), 0);
+    ? units.find(
+        (u) =>
+          digits(u.hoNm) === ho &&
+          (!d || digits(u.dongNm) === d) &&
+          String(u.exposPubuseGbCdNm ?? '').includes('전유'),
+      )
+    : undefined;
+  const area = Number(mine?.area ?? 0);
   return {
     usage,
     // 건축HUB 표제부에는 위반건축물 표시가 없어 정부24 확인으로 안내한다.
@@ -43,10 +59,16 @@ export function toBuildingInfo(title: Item[], units: Item[], unit?: string): Bui
   };
 }
 
-export async function getBuilding(admCd: string, bun: string, ji: string, unit?: string): Promise<BuildingInfo | null> {
+export async function getBuilding(
+  admCd: string,
+  bun: string,
+  ji: string,
+  unit?: string,
+  dong?: string,
+): Promise<BuildingInfo | null> {
   const [title, units] = await Promise.all([
     fetchItems('getBrTitleInfo', admCd, bun, ji),
     unit ? fetchItems('getBrExposPubuseAreaInfo', admCd, bun, ji) : Promise.resolve([]),
   ]);
-  return toBuildingInfo(title, units, unit);
+  return toBuildingInfo(title, units, unit, dong);
 }

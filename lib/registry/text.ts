@@ -7,7 +7,7 @@ export async function extractPdfText(buf: Uint8Array): Promise<string> {
 }
 
 export function hasTextLayer(text: string): boolean {
-  return text.replace(/\s/g, '').length >= 200;
+  return text.replace(/\s/g, '').length >= 10;
 }
 
 // 갑구의 "소유자 홍길동 800101-*******", "공유자 지분 2분의 1 홍길동 800101-*******"
@@ -18,7 +18,11 @@ export function findOwnerNames(text: string): string[] {
 }
 
 export function maskPersonal(text: string, names: string[]): string {
-  let out = text.replace(/\d{6}-[\d*]{7}/g, '******-*******');
+  // 소유자 외에도 주민번호 바로 앞의 사람 이름(채권자 등)은 모두 가린다.
+  let out = text.replace(/[가-힣]{2,5}(\s+\d{6}-[\d*]{7})/g, (m, rrn: string) =>
+    names.some((n) => m.startsWith(n)) ? m : `개인${rrn}`,
+  );
+  out = out.replace(/\d{6}-[\d*]{7}/g, '******-*******');
   names.forEach((name, i) => {
     out = out.split(name).join(`소유자${String.fromCharCode(65 + i)}`);
   });
@@ -27,6 +31,6 @@ export function maskPersonal(text: string, names: string[]): string {
 
 export function namesMatch(owners: string[], contractName: string): boolean | null {
   const name = contractName.replace(/\s/g, '');
-  if (!name) return null;
+  if (!name || owners.length === 0) return null;
   return owners.includes(name);
 }

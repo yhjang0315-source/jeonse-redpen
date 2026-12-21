@@ -45,6 +45,19 @@ describe('GET /api/lookup', () => {
     expect(body.building).not.toBeNull();
   });
 
+  it('building failure + no official price → price failure recorded', async () => {
+    vi.mocked(getBuilding).mockRejectedValue(new Error('timeout'));
+    vi.mocked(getOfficialPrice).mockResolvedValue(null);
+    const body = await (await GET(new Request(url))).json();
+    expect(body.price).toBeNull();
+    expect(body.failures).toEqual(['building', 'price']);
+  });
+
+  it('passes 동 to building lookup', async () => {
+    await GET(new Request(url + '&dong=101'));
+    expect(vi.mocked(getBuilding).mock.calls[0][4]).toBe('101');
+  });
+
   it('missing params → 400', async () => {
     expect((await GET(new Request('http://x/api/lookup'))).status).toBe(400);
   });

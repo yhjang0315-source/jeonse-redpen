@@ -24,7 +24,7 @@ export default function Home() {
     setLookup(null);
     setLoading(true);
     const { admCd, bun, ji, jibunAddr } = v.address;
-    const qs = new URLSearchParams({ admCd, bun, ji, jibunAddr, unit: v.unit });
+    const qs = new URLSearchParams({ admCd, bun, ji, jibunAddr, dong: v.dong, unit: v.unit });
     try {
       const res = await fetch(`/api/lookup?${qs}`);
       setLookup(res.ok ? await res.json() : { building: null, price: null, failures: ['building', 'price'] });
@@ -37,7 +37,7 @@ export default function Home() {
   function runDemo(id: 'risky' | 'safe') {
     const c = DEMO_CASES.find((d) => d.id === id)!;
     setIsDemo(true);
-    setInput({ address: c.address, unit: c.unit, deposit: c.deposit, contractName: '' });
+    setInput({ address: c.address, dong: '', unit: c.unit, deposit: c.deposit, contractName: '' });
     setLookup({ building: c.building, price: c.price, failures: [] });
     setRegistry({ registry: c.registry, ownerMatch: c.ownerMatch });
   }
@@ -106,7 +106,7 @@ export default function Home() {
             <span className="step-no">2</span>공공데이터 자동 조회
           </h2>
           <p className="step-hint">
-            {input.address.roadAddr} {input.unit && `${input.unit}호`}, 보증금 {formatWon(input.deposit)}
+            {input.address.roadAddr} {input.dong && `${input.dong}동`} {input.unit && `${input.unit}호`}, 보증금 {formatWon(input.deposit)}
             {isDemo && ' (가상 예시)'}
           </p>
           {loading ? <p className="notice">건축물대장과 실거래가를 불러오고 있어요…</p> : lookup && <LookupCards lookup={lookup} />}

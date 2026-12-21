@@ -8,6 +8,12 @@ const xml = `<?xml version="1.0" encoding="UTF-8"?><response><header><resultCode
 </items></body></response>`;
 
 describe('parseTrades', () => {
+  it('gateway error body (HTTP 200) throws instead of returning no trades', () => {
+    const err = '<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE ERROR</errMsg><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg></cmmMsgHeader></OpenAPI_ServiceResponse>';
+    expect(() => parseTrades(err, '화곡동')).toThrow();
+    expect(() => parseTrades('<response><header><resultCode>03</resultCode></header></response>', '화곡동')).toThrow();
+  });
+
   it('keeps same 법정동 only, 만원 → 원, picks area field', () => {
     expect(parseTrades(xml, '서울특별시 강서구 화곡동 123-4')).toEqual([
       { areaM2: 59.82, price: 320_000_000, ymd: '2026-11-03' },

@@ -5,6 +5,7 @@ import type { AddressHit } from '@/lib/types';
 
 export interface AddressInput {
   address: AddressHit;
+  dong: string;
   unit: string;
   deposit: number; // 원
   contractName: string;
@@ -14,6 +15,7 @@ export function AddressStep({ onDone }: { onDone: (v: AddressInput) => void }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<AddressHit[]>([]);
   const [picked, setPicked] = useState<AddressHit | null>(null);
+  const [dong, setDong] = useState('');
   const [unit, setUnit] = useState('');
   const [depositMan, setDepositMan] = useState('');
   const [contractName, setContractName] = useState('');
@@ -60,10 +62,16 @@ export function AddressStep({ onDone }: { onDone: (v: AddressInput) => void }) {
           ))}
         </fieldset>
       )}
-      <label className="field">
-        호수 (아파트·빌라·오피스텔)
-        <input className="input" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="예: 302" />
-      </label>
+      <div className="row">
+        <label className="field" style={{ flex: 1 }}>
+          동 (여러 동인 단지만)
+          <input className="input" value={dong} onChange={(e) => setDong(e.target.value)} placeholder="예: 101" />
+        </label>
+        <label className="field" style={{ flex: 1 }}>
+          호수
+          <input className="input" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="예: 302" />
+        </label>
+      </div>
       <label className="field">
         보증금 (만원)
         <input
@@ -88,7 +96,7 @@ export function AddressStep({ onDone }: { onDone: (v: AddressInput) => void }) {
           className="btn"
           type="button"
           disabled={!picked || deposit <= 0}
-          onClick={() => picked && onDone({ address: picked, unit, deposit, contractName })}
+          onClick={() => picked && onDone({ address: picked, dong, unit, deposit, contractName })}
         >
           건축물대장·시세 불러오기
         </button>

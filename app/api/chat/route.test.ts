@@ -38,6 +38,33 @@ describe('POST /api/chat', () => {
     expect(sent[0].text).toBe('q5');
   });
 
+  it('too-long message → 400 without calling AI', async () => {
+    expect((await POST(req([{ role: 'user', text: 'x'.repeat(501) }]))).status).toBe(400);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('long AI answers in history do not block the next question', async () => {
+    const res = await POST(req([
+      { role: 'user', text: '?' },
+      { role: 'model', text: 'a'.repeat(1500) },
+      { role: 'user', text: '다음 질문' },
+    ]));
+    expect(res.status).toBe(200);
+  });
+
+  it('malformed JSON → 400', async () => {
+    const r = new Request('http://x/api/chat', { method: 'POST', body: '{oops' });
+    expect((await POST(r)).status).toBe(400);
+  });
+
+  it('oversized context → 400', async () => {
+    const r = new Request('http://x/api/chat', {
+      method: 'POST',
+      body: JSON.stringify({ signals, facts: { junk: 'x'.repeat(20000) }, messages: [{ role: 'user', text: '?' }] }),
+    });
+    expect((await POST(r)).status).toBe(400);
+  });
+
   it('empty messages → 400', async () => {
     expect((await POST(req([]))).status).toBe(400);
   });

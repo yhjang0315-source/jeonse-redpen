@@ -6,6 +6,8 @@ describe('parseWon', () => {
   it('억 and 천만', () => expect(parseWon('금 2억4천만원')).toBe(240_000_000));
   it('억 only', () => expect(parseWon('금2억원')).toBe(200_000_000));
   it('억 + 만 digits', () => expect(parseWon('금1억2,500만원')).toBe(125_000_000));
+  it('백 inside 만', () => expect(parseWon('금 2억4천5백만원')).toBe(245_000_000));
+  it('억 + 백만', () => expect(parseWon('금1억5백만원')).toBe(105_000_000));
   it('no number → null', () => expect(parseWon('없음')).toBeNull());
 });
 

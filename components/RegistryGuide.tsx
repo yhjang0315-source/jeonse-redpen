@@ -95,7 +95,7 @@ export function RegistryGuide({
       {status.kind === 'consent' && (
         <div className="notice">
           <p>
-            이 PDF는 사진처럼 저장돼 있어서 이름을 가릴 수 없어요. 원본 그대로 AI(Google Gemini)에 보내 읽어도 될까요?
+            이 PDF에서는 이름을 자동으로 가릴 수 없어요. 그대로 AI(Google Gemini)에 보내 읽어도 될까요? 주민번호는 가능한 만큼 가린 뒤 보내요.
           </p>
           <div className="btn-row">
             <button className="btn" type="button" onClick={() => upload(status.file, true)}>

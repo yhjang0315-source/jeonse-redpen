@@ -22,6 +22,13 @@ describe('registry text', () => {
     expect(masked).toContain('채권최고액 금240,000,000원');
   });
 
+  it('masks any person name right before a resident number', () => {
+    const t = '가압류 채권자 최가상 750505-******* 근저당권자 가상은행';
+    const m = maskPersonal(t, []);
+    expect(m).not.toContain('최가상');
+    expect(m).toContain('가상은행');
+  });
+
   it('detects text layer', () => {
     expect(hasTextLayer(sample)).toBe(true);
     expect(hasTextLayer('   \n  ')).toBe(false);
@@ -31,5 +38,6 @@ describe('registry text', () => {
     expect(namesMatch(['김가상'], ' 김 가상 ')).toBe(true);
     expect(namesMatch(['김가상'], '김진짜')).toBe(false);
     expect(namesMatch(['김가상'], '')).toBeNull();
+    expect(namesMatch([], '김가상')).toBeNull();
   });
 });

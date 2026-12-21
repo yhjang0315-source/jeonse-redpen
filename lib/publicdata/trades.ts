@@ -15,6 +15,9 @@ function items(xml: string): Record<string, string>[] {
 }
 
 export function parseTrades(xml: string, jibunAddr: string): Trade[] {
+  // 공공데이터포털은 키 오류·한도 초과도 HTTP 200으로 준다.
+  const code = xml.match(/<resultCode>([^<]*)<\/resultCode>/)?.[1];
+  if (code !== '000' && code !== '00') throw new Error(`trades ${code ?? 'error body'}`);
   return items(xml)
     .filter((it) => it.umdNm && jibunAddr.includes(it.umdNm))
     .map((it) => ({

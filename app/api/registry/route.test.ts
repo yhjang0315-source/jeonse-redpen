@@ -73,6 +73,41 @@ describe('POST /api/registry', () => {
     expect(body.message).toContain('현재 유효사항');
   });
 
+  it('short non-registry text is rejected, not routed to image consent', async () => {
+    extract.mockResolvedValue('영수증 합계 12,000원');
+    const body = await (await POST(req())).json();
+    expect(body.message).toBe('등기부등본 PDF가 아닌 것 같아요.');
+  });
+
+  it('image path: AI says not a registry → rejected', async () => {
+    extract.mockResolvedValue('');
+    ask.mockResolvedValue({ isRegistry: false, includesCancelled: false, owners: [], restrictions: [], mortgages: [] });
+    const body = await (await POST(req({ imageConsent: 'true' }))).json();
+    expect(body.message).toBe('등기부등본 PDF가 아닌 것 같아요.');
+  });
+
+  it('image path: AI says 말소사항 포함 → ask to re-issue', async () => {
+    extract.mockResolvedValue('');
+    ask.mockResolvedValue({ isRegistry: true, includesCancelled: true, owners: [], restrictions: [], mortgages: [] });
+    const body = await (await POST(req({ imageConsent: 'true' }))).json();
+    expect(body.message).toContain('현재 유효사항');
+  });
+
+  it('no owners extracted → error, never a clean registry', async () => {
+    extract.mockResolvedValue(sample);
+    ask.mockResolvedValue({ owners: [], restrictions: [], mortgages: [] });
+    const body = await (await POST(req())).json();
+    expect(body.status).toBe('error');
+    expect(body.message).toContain('소유자');
+  });
+
+  it('owner name not found in text → asks consent instead of sending unmasked text', async () => {
+    extract.mockResolvedValue(sample.replace('소유자 김가상 800101-*******', '소유자 주식회사가상부동산 110111-*******'));
+    const body = await (await POST(req({ contractName: '김가상' }))).json();
+    expect(body.status).toBe('needsImageConsent');
+    expect(ask).not.toHaveBeenCalled();
+  });
+
   it('AI failure → friendly error', async () => {
     extract.mockResolvedValue(sample);
     ask.mockRejectedValue(new Error('429'));

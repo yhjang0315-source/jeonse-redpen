@@ -44,7 +44,7 @@ export function assess(input: AssessInput): Signal[] {
       id: 'noPrice',
       level: 'yellow',
       title: '시세를 찾지 못했어요',
-      plain: '주변 거래 기록이 없어 빚+보증금이 집값의 몇 %인지 계산하지 못했어요.',
+      plain: '주변 거래 기록이 없거나 조회에 실패해서 빚+보증금이 집값의 몇 %인지 계산하지 못했어요.',
       evidence: [`근저당 채권최고액 합계 ${formatWon(debt)} + 보증금 ${formatWon(deposit)}`],
       todo: '부동산 여러 곳에 매매 시세를 물어보고, 빚+보증금이 시세의 70%를 넘지 않는지 직접 계산해 보세요.',
     });
@@ -60,6 +60,17 @@ export function assess(input: AssessInput): Signal[] {
       plain: '집주인의 빚 문제로 집이 묶여 있거나 처분될 수 있다는 뜻이에요.',
       evidence: registry.restrictions.map((r) => r.line),
       todo: '이 기록이 지워지기 전에는 계약하지 않는 것이 안전해요. 꼭 해야 한다면 말소를 계약 조건(특약)으로 넣으세요.',
+    });
+  }
+
+  if (!building) {
+    out.push({
+      id: 'violation',
+      level: 'yellow',
+      title: '건축물대장을 확인하지 못했어요',
+      plain: '건물 용도와 위반건축물 여부를 자동으로 확인하지 못했어요.',
+      evidence: ['건축물대장 자동 조회 실패 또는 정보 없음'],
+      todo: '정부24에서 건축물대장을 떼서 용도가 주택인지, 상단에 "위반건축물" 표시가 있는지 확인하세요.',
     });
   }
 

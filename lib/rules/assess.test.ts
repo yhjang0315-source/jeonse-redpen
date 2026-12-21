@@ -96,6 +96,12 @@ describe('other signals', () => {
     expect(find(r, 'nonResidential')).toBeUndefined();
   });
 
+  it('building null → yellow violation asking to check 정부24', () => {
+    const s = find(assess(input({ building: null })), 'violation')!;
+    expect(s.level).toBe('yellow');
+    expect(s.todo).toContain('정부24');
+  });
+
   it('근린생활시설 → nonResidential yellow', () => {
     const r = assess(input({ building: { ...building, usage: '제2종근린생활시설' } }));
     expect(find(r, 'nonResidential')?.level).toBe('yellow');
