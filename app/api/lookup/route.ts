@@ -21,7 +21,8 @@ export async function GET(request: Request) {
   let building: BuildingInfo | null = null;
   try {
     building = await getBuilding(admCd, bun, ji, unit, dong);
-  } catch {
+  } catch (e) {
+    console.error('lookup building failed:', (e as Error).message);
     failures.push('building');
   }
 
@@ -29,12 +30,14 @@ export async function GET(request: Request) {
   let sourceFailed = failures.includes('building');
   const [trades, official] = await Promise.all([
     kind
-      ? getTrades(admCd, kind, jibunAddr).catch(() => {
+      ? getTrades(admCd, kind, jibunAddr).catch((e) => {
+          console.error('lookup trades failed:', (e as Error).message);
           sourceFailed = true;
           return [] as Trade[];
         })
       : Promise.resolve([] as Trade[]),
-    getOfficialPrice(admCd, bun, ji, unit, dong).catch(() => {
+    getOfficialPrice(admCd, bun, ji, unit, dong).catch((e) => {
+      console.error('lookup official price failed:', (e as Error).message);
       sourceFailed = true;
       return null;
     }),

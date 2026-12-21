@@ -1,4 +1,5 @@
 import type { Trade, TradeKind } from '../price';
+import { withRetry } from './retry';
 
 // 국토교통부 실거래가 (공공데이터포털). 엔드포인트는 첫 실제 호출 때 확인.
 const ENDPOINT: Record<TradeKind, string> = {
@@ -38,11 +39,18 @@ function recentMonths(n: number, today = new Date()): string[] {
 export async function getTrades(admCd: string, kind: TradeKind, jibunAddr: string, months = 12): Promise<Trade[]> {
   const lists = await Promise.all(
     recentMonths(months).map(async (ymd) => {
-      const params = new URLSearchParams({ LAWD_CD: admCd.slice(0, 5), DEAL_YMD: ymd, numOfRows: '1000', pageNo: '1' });
+      const params = new URLSearchParams({
+        LAWD_CD: admCd.slice(0, 5),
+        DEAL_YMD: ymd,
+        numOfRows: '1000',
+        pageNo: '1',
+      });
       const url = `https://apis.data.go.kr/1613000/${ENDPOINT[kind]}?serviceKey=${process.env.DATA_GO_KR_KEY}&${params}`;
-      const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-      if (!res.ok) throw new Error(`trades ${res.status}`);
-      return parseTrades(await res.text(), jibunAddr);
+      return withRetry(async () => {
+        const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+        if (!res.ok) throw new Error(`trades ${res.status}`);
+        return parseTrades(await res.text(), jibunAddr);
+      });
     }),
   );
   return lists.flat();

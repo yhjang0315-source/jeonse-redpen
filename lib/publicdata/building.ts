@@ -1,29 +1,75 @@
 import type { BuildingInfo } from '../types';
+import { withRetry } from './retry';
 
 // 국토교통부 건축HUB 건축물대장정보 (공공데이터포털). 필드명은 첫 실제 호출 때 확인.
 const BASE = 'https://apis.data.go.kr/1613000/BldRgstHubService';
 
 type Item = Record<string, string | number>;
 
-async function fetchItems(op: string, admCd: string, bun: string, ji: string): Promise<Item[]> {
+const PAGE = 100; // 건축HUB는 numOfRows를 크게 줘도 한 페이지에 100행까지만 준다.
+const MAX_PAGES = 10;
+
+async function fetchPage(
+  op: string,
+  admCd: string,
+  bun: string,
+  ji: string,
+  extra: Record<string, string>,
+  pageNo: number,
+): Promise<{ rows: Item[]; total: number }> {
   const params = new URLSearchParams({
     sigunguCd: admCd.slice(0, 5),
     bjdongCd: admCd.slice(5, 10),
     platGbCd: '0',
     bun,
     ji,
-    numOfRows: '1000',
-    pageNo: '1',
+    numOfRows: String(PAGE),
+    pageNo: String(pageNo),
     _type: 'json',
+    ...extra,
   });
-  const res = await fetch(`${BASE}/${op}?serviceKey=${process.env.DATA_GO_KR_KEY}&${params}`, {
-    signal: AbortSignal.timeout(5000),
+  return withRetry(async () => {
+    const res = await fetch(`${BASE}/${op}?serviceKey=${process.env.DATA_GO_KR_KEY}&${params}`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error(`building ${res.status}`);
+    const body = await res.json();
+    assertBuildingOk(body);
+    const item = body?.response?.body?.items?.item;
+    const rows: Item[] = Array.isArray(item) ? item : item ? [item] : [];
+    return { rows, total: Number(body?.response?.body?.totalCount ?? rows.length) };
   });
-  if (!res.ok) throw new Error(`building ${res.status}`);
-  const body = await res.json();
-  assertBuildingOk(body);
-  const item = body?.response?.body?.items?.item;
-  return Array.isArray(item) ? item : item ? [item] : [];
+}
+
+// shortcut: 최대 1000행(10페이지)까지만 읽는다. 전유 행은 호수 필터로 줄여서 묻는다.
+async function fetchItems(
+  op: string,
+  admCd: string,
+  bun: string,
+  ji: string,
+  extra: Record<string, string> = {},
+): Promise<Item[]> {
+  const first = await fetchPage(op, admCd, bun, ji, extra, 1);
+  const pages = Math.min(Math.ceil(first.total / PAGE), MAX_PAGES);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(pages - 1, 0) }, (_, i) => fetchPage(op, admCd, bun, ji, extra, i + 2)),
+  );
+  return [first, ...rest].flatMap((p) => p.rows);
+}
+
+// 큰 단지는 전유공용면적 행이 수만 개라 동·호로 걸러 묻는다. 표기가 달라 못 찾으면 조건을 하나씩 풀어 다시 묻는다.
+async function fetchUnitRows(admCd: string, bun: string, ji: string, unit: string, dong?: string): Promise<Item[]> {
+  const ho = digits(unit);
+  const d = digits(dong);
+  const filters: Record<string, string>[] = [];
+  if (ho && d) filters.push({ hoNm: ho, dongNm: `${d}동` });
+  if (ho) filters.push({ hoNm: ho });
+  filters.push({});
+  for (const f of filters) {
+    const rows = await fetchItems('getBrExposPubuseAreaInfo', admCd, bun, ji, f);
+    if (rows.length) return rows;
+  }
+  return [];
 }
 
 // 공공데이터포털은 키 오류·한도 초과도 HTTP 200으로 준다.
@@ -43,9 +89,7 @@ export function toBuildingInfo(title: Item[], units: Item[], unit?: string, dong
   const mine = ho
     ? units.find(
         (u) =>
-          digits(u.hoNm) === ho &&
-          (!d || digits(u.dongNm) === d) &&
-          String(u.exposPubuseGbCdNm ?? '').includes('전유'),
+          digits(u.hoNm) === ho && (!d || digits(u.dongNm) === d) && String(u.exposPubuseGbCdNm ?? '').includes('전유'),
       )
     : undefined;
   const area = Number(mine?.area ?? 0);
@@ -68,7 +112,7 @@ export async function getBuilding(
 ): Promise<BuildingInfo | null> {
   const [title, units] = await Promise.all([
     fetchItems('getBrTitleInfo', admCd, bun, ji),
-    unit ? fetchItems('getBrExposPubuseAreaInfo', admCd, bun, ji) : Promise.resolve([]),
+    unit ? fetchUnitRows(admCd, bun, ji, unit, dong) : Promise.resolve([]),
   ]);
   return toBuildingInfo(title, units, unit, dong);
 }
