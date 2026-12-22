@@ -28,13 +28,49 @@ describe('normalizeRegistry', () => {
       mortgages: [
         { maxClaim: '', line: '을구 1 근저당권설정' },
         { maxClaim: '미화 500,000달러', line: '을구 2 근저당권설정' },
-        { maxClaim: '', line: '' },
       ],
     });
     expect(r.mortgages).toEqual([
       { maxClaim: null, line: '을구 1 근저당권설정' },
       { maxClaim: null, line: '을구 2 근저당권설정' },
     ]);
+  });
+
+  it.each(['미화 금500,000불', '미합중국통화 금1,300,000불', '미화 1,300,000.00', 'CNY 5,000,000', '금240.000.000원', '2번 근저당 금240,000,000원', '금240,000,00원', '2 240,000,000원', '2억 4천', '2', ''])(
+    'treats %s as unreadable instead of a small won amount',
+    (maxClaim) => {
+      expect(normalizeRegistry({ mortgages: [{ maxClaim, line: '' }] }).mortgages).toEqual([{ maxClaim: null, line: '' }]);
+    },
+  );
+
+  it.each([
+    ['금240,000,000원', 240_000_000],
+    ['금 2억4천만원', 240_000_000],
+    ['채권최고액 금1억2,500만원', 125_000_000],
+    ['금12억원정', 1_200_000_000],
+    ['임차보증금 금10,000,000원 차임 금500,000원', 10_000_000],
+    ['임차보증금 금50,000,000원 월 차임 금500,000원', 50_000_000],
+    ['임차보증금 금50,000,000원 (월차임 금300,000원)', 50_000_000],
+    ['보증금 금10,000,000원 / 차임 500,000원', 10_000_000],
+    ['채권최고액: 금240,000,000원', 240_000_000],
+    ['임대차보증금 금50,000,000원', 50_000_000],
+    ['전세보증금 금50,000,000원', 50_000_000],
+    ['일금240,000,000원', 240_000_000],
+    ['₩240,000,000', 240_000_000],
+    ['금240,000,000 원整', 240_000_000],
+    ['금240,000,000원.', 240_000_000],
+    ['1억2천5백만원', 125_000_000],
+  ])('reads %s', (maxClaim, won) => {
+    expect(normalizeRegistry({ mortgages: [{ maxClaim, line: '' }] }).mortgages[0].maxClaim).toBe(won);
+  });
+
+  it('hides people named in evidence lines but keeps owners and banks', () => {
+    const r = normalizeRegistry({
+      mortgages: [{ maxClaim: '', line: '1 근저당권설정 채무자 소유자A 근저당권자 가상은행' }],
+      leases: [{ kind: '전세권', deposit: '', line: '2 전세권설정 전세권자 한가상' }],
+    });
+    expect(r.mortgages[0].line).toBe('1 근저당권설정 채무자 소유자A 근저당권자 가상은행');
+    expect(r.leases[0].line).toBe('2 전세권설정 전세권자 개인');
   });
 
   it('reads registered leases', () => {

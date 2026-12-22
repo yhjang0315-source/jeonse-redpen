@@ -46,6 +46,7 @@ export function assess(input: AssessInput): Signal[] {
       evidence: [
         ...debtLines,
         sumLine,
+        ...(leaseSum > 0 ? ['등기된 전세권·임차권이 지워지면 이 비율은 내려가요.'] : []),
         `시세 ${formatWon(price.value)} (${price.note})`,
         ...(price.basis === 'official' ? ['기준: 공시가격 추정 (실거래가 없음)'] : []),
       ],

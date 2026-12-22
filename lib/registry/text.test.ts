@@ -77,3 +77,52 @@ describe('registry text', () => {
     expect(namesMatch([], '김가상')).toBeNull();
   });
 });
+
+describe('maskPersonal for right holders', () => {
+  it.each([
+    ['임차권자 JOHN SMITH 850101-*******', '임차권자 개인 ******-*******'],
+    ['전세권자 왕 가상 850101-*******', '전세권자 개인 ******-*******'],
+    ['전세권자 한가상 850101-\n*******', '전세권자 개인 ******-*******'],
+  ])('%s', (text, want) => {
+    expect(maskPersonal(text, [])).toBe(want);
+  });
+
+  it('hides a long name everywhere it is repeated', () => {
+    expect(maskPersonal('임차권자 스미스존가상 850101-******* 요약 스미스존가상', [])).not.toContain('스미스존');
+  });
+
+  it('keeps the owner label and bank names next to a corporate number', () => {
+    expect(maskPersonal('채무자 김가상 근저당권자 주식회사가상은행 110111-1234567', ['김가상'])).toBe(
+      '채무자 소유자A 근저당권자 주식회사가상은행 ******-*******',
+    );
+  });
+
+  it.each([
+    ['채무자 정가상 가상시 예시동 가상아파트 지상권자 박가상 700101-*******', '채무자 개인 가상시 예시동 가상아파트 지상권자 개인 ******-*******'],
+    ['채무자 정가상 수탁자 가상신탁 110111-1234567', '채무자 개인 수탁자 가상신탁 ******-*******'],
+    ['채무자 정가상 서울특별시 강남구 근저당권설정 이영희 850101-*******', '채무자 개인 서울특별시 강남구 근저당권설정 개인 ******-*******'],
+    ['근저당권자 주식회사 가상대부 110111-1234567', '근저당권자 주식회사 가상대부 ******-*******'],
+  ])('keeps what sits between a name and the next number: %s', (text, want) => {
+    expect(maskPersonal(text, [])).toBe(want);
+  });
+
+  it('hides a repeated name whose spacing differs', () => {
+    expect(maskPersonal('임차권자 WANG\nLI (왕리) 850101-******* 요약 WANG LI', [])).not.toContain('WANG');
+    expect(maskPersonal('전세권자 왕\n가상 850101-******* 요약 왕 가상', [])).not.toContain('가상');
+  });
+
+  it('does not cut a short name out of other words', () => {
+    expect(maskPersonal('임차권자 LI 800101-******* LIMITED LI', [])).toBe('임차권자 개인 ******-******* LIMITED 개인');
+    expect(maskPersonal('임차권자 이 800101-******* 이 등기는', [])).toBe('임차권자 개인 ******-******* 이 등기는');
+  });
+
+  it('stays fast on a long run of spaces', () => {
+    const start = performance.now();
+    maskPersonal(`채무자 ${' '.repeat(50_000)}x`, []);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+});
+
+it('finds the owner when the resident number is broken across lines', () => {
+  expect(findOwnerNames('소유자 이전주 700101-******* 3 소유권이전 소유자 김가상 800101-\n*******')).toEqual(['이전주', '김가상']);
+});

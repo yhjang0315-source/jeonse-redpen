@@ -1,5 +1,6 @@
 import { parseWon } from '../money';
 import type { LeaseKind, RegistryFacts, RestrictionKind } from '../types';
+import { maskPersonal } from './text';
 
 const KINDS: RestrictionKind[] = ['압류', '가압류', '가처분', '경매개시결정', '가등기', '신탁'];
 const LEASE_KINDS: LeaseKind[] = ['전세권', '임차권'];
@@ -9,9 +10,9 @@ export const REGISTRY_PROMPT = `다음 문서가 부동산 등기사항전부증
 - includesCancelled: 제목에 "말소사항 포함"이 있으면 true
 - owners: 갑구의 현재 소유자(또는 공유자)마다 { name: 실제 이름 대신 순서대로 "소유자A", "소유자B", causeDate: 등기원인 칸의 날짜(매매 등 계약일) YYYY-MM-DD, receiptNo: 접수 칸의 접수번호(예: "제12345호"), acquiredAt: 접수 칸에서 그 접수번호와 함께 적힌 접수일 YYYY-MM-DD(등기원인 날짜가 아님) }
 - restrictions: 갑구의 압류, 가압류, 가처분, 경매개시결정, 가등기, 신탁 등기마다 { kind: 그중 하나, line: 해당 등기의 원문 한 줄 요약(순위번호 포함) }
-- mortgages: 을구의 근저당권마다 { maxClaim: 채권최고액 원문 그대로(예: "금240,000,000원"), line: 원문 한 줄 요약(순위번호 포함) }
+- mortgages: 을구의 근저당권·저당권마다(전세권을 목적으로 한 전세권근저당권은 제외) { maxClaim: 채권최고액(저당권은 채권액) 원문 그대로(예: "금240,000,000원". 외화면 통화까지), line: 원문 한 줄 요약(순위번호 포함) }
 - leases: 을구의 전세권, 임차권(주택임차권·상가건물임차권·임차권등기명령 포함)마다 { kind: "전세권" 또는 "임차권", deposit: 전세금 또는 임차보증금 원문 그대로, line: 원문 한 줄 요약(순위번호 포함) }
-금액을 읽을 수 없으면 그 칸만 빈 문자열로 두고 항목은 빼지 마세요.`;
+금액을 읽을 수 없으면 그 칸만 빈 문자열로 두고 항목은 빼지 마세요. line에는 사람 이름과 주민등록번호 대신 "개인"이라고 쓰세요(소유자A 같은 표시와 회사·은행 이름은 그대로).`;
 
 export const REGISTRY_SCHEMA = {
   type: 'object',
@@ -61,13 +62,21 @@ type Raw = {
 
 const arr = <T>(v: T[] | undefined): T[] => (Array.isArray(v) ? v : []);
 
-// 외화 금액을 원으로 읽으면 빚이 실제보다 훨씬 작아진다. 못 읽은 것으로 둔다.
-const FOREIGN_RE = /달러|유로|엔|위안|파운드|프랑|USD|EUR|JPY|[$€¥]/i;
+// 외화("500,000불")나 잘못 읽힌 숫자("240.000.000")를 원으로 치면 빚이 실제보다 훨씬 작아진다.
+// 원화 표기로만 된 것이 아니거나 100만 원이 안 되면 못 읽은 것으로 둔다.
+const WON_RE =
+  /^(?:(?:채권최고액|채권액|전세금|(?:임대차|임차|전세)?보증금):?)?(?:일?금|₩)?(?:\d{1,3}(?:,\d{3})+|\d+|(?:(?:\d{1,3}(?:,\d{3})+|\d+)[억천백만]+)+(?<=[억만]))원?[정整]?\.?$/;
+const MIN_WON = 1_000_000;
 
 function amount(v: unknown): number | null {
-  const n = typeof v === 'number' ? v : FOREIGN_RE.test(String(v ?? '')) ? null : parseWon(String(v ?? ''));
-  return n !== null && n > 0 ? n : null;
+  const raw = String(v ?? '');
+  const s = raw.replace(/\s/g, '').replace(/[,(/]*월?(?:차임|월세).*$/, '');
+  // "2 240,000,000원"은 순위번호가 금액에 붙은 것이라 믿을 수 없다.
+  const n = WON_RE.test(s) && !/\d\s+\d/.test(raw.replace(/차임[\s\S]*$/, '')) ? parseWon(s) : null;
+  return n !== null && n >= MIN_WON ? n : null;
 }
+
+const cleanLine = (v: unknown) => maskPersonal(String(v ?? ''), []);
 
 export function normalizeRegistry(raw: unknown): RegistryFacts {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Raw;
@@ -77,13 +86,12 @@ export function normalizeRegistry(raw: unknown): RegistryFacts {
       .map((o) => ({ masked: String(o.name ?? ''), acquiredAt: o.acquiredAt as string })),
     restrictions: arr(r.restrictions)
       .filter((x) => KINDS.includes(x.kind as RestrictionKind))
-      .map((x) => ({ kind: x.kind as RestrictionKind, line: String(x.line ?? '') })),
+      .map((x) => ({ kind: x.kind as RestrictionKind, line: cleanLine(x.line) })),
     mortgages: arr(r.mortgages)
-      .map((m) => ({ maxClaim: amount(m.maxClaim), line: String(m.line ?? '') }))
-      .filter((m) => m.maxClaim !== null || m.line),
+      .map((m) => ({ maxClaim: amount(m.maxClaim), line: cleanLine(m.line) })),
     leases: arr(r.leases)
       .filter((x) => LEASE_KINDS.includes(x.kind as LeaseKind))
-      .map((x) => ({ kind: x.kind as LeaseKind, deposit: amount(x.deposit), line: String(x.line ?? '') })),
+      .map((x) => ({ kind: x.kind as LeaseKind, deposit: amount(x.deposit), line: cleanLine(x.line) })),
   };
 }
 

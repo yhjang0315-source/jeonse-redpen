@@ -114,6 +114,7 @@ describe('unreadable amounts and registered leases', () => {
     // (1.2억 + 1.2억 + 1.2억) / 4억 = 90%
     expect(find(r, 'debtRatio')?.title).toContain('90%');
     expect(find(r, 'debtRatio')?.evidence).toContain('을구 3 주택임차권');
+    expect(find(r, 'debtRatio')?.evidence.join(' ')).toContain('지워지면');
   });
 
   it('전세권 → yellow, unreadable deposit blocks green', () => {
@@ -121,6 +122,8 @@ describe('unreadable amounts and registered leases', () => {
     const r = assess(input({ registry: registry([], { leases }) }));
     expect(find(r, 'lease')?.level).toBe('yellow');
     expect(find(r, 'debtRatio')?.level).toBe('yellow');
+    // 못 읽은 금액은 비율에 안 들어갔으니, 지워져도 비율은 그대로다.
+    expect(find(r, 'debtRatio')?.evidence.join(' ')).not.toContain('지워지면');
   });
 
   it('no leases → no lease signal', () => {
