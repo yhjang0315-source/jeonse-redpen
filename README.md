@@ -42,6 +42,53 @@ AI는 위험 등급을 정하지 않습니다. 판정은 아래 기준의 코드
 | 소유자 일치 | 계약 상대 이름이 등기부와 다름 → 위험 / 공동 소유인데 못 찾음 → 주의 |
 | 다가구주택 | 선순위 임차보증금 확인 필요 → 주의 |
 
+## 파일 구성
+
+**화면**
+
+| 파일 | 하는 일 |
+|---|---|
+| [`app/page.tsx`](app/page.tsx) | 첫 화면과 전체 진행 순서 |
+| [`components/AddressStep.tsx`](components/AddressStep.tsx) | 주소 검색과 선택 |
+| [`components/LookupCards.tsx`](components/LookupCards.tsx) | 건축물대장·시세 조회 결과 |
+| [`components/RegistryGuide.tsx`](components/RegistryGuide.tsx) | 등기부 발급 안내와 PDF 올리기 |
+| [`components/ResultView.tsx`](components/ResultView.tsx), [`SignalCard.tsx`](components/SignalCard.tsx) | 점검 결과와 신호 카드 |
+| [`components/ChatPanel.tsx`](components/ChatPanel.tsx) | 질문 채팅 |
+
+**서버 API**
+
+| 파일 | 하는 일 |
+|---|---|
+| [`app/api/address`](app/api/address/route.ts) | 주소 검색 |
+| [`app/api/lookup`](app/api/lookup/route.ts) | 건축물대장·시세 조회 |
+| [`app/api/registry`](app/api/registry/route.ts) | 등기부 PDF 분석 |
+| [`app/api/chat`](app/api/chat/route.ts) | 질문 답변 |
+
+**AI와 판정**
+
+| 파일 | 하는 일 |
+|---|---|
+| [`lib/ai/gemini.ts`](lib/ai/gemini.ts) | Gemini 호출 |
+| [`lib/registry/text.ts`](lib/registry/text.ts) | PDF 글자 추출, 이름·주민번호 가리기 |
+| [`lib/registry/parse.ts`](lib/registry/parse.ts) | 등기부 추출 지시문과 결과 정리 |
+| [`lib/rules/assess.ts`](lib/rules/assess.ts) | 위험·주의·통과 판정 규칙 |
+
+**데이터**
+
+| 파일 | 하는 일 |
+|---|---|
+| [`lib/publicdata/`](lib/publicdata) | 도로명주소, 건축물대장, 실거래가, 공시가격 API 연결 |
+| [`lib/price.ts`](lib/price.ts), [`lib/money.ts`](lib/money.ts) | 시세 계산, 금액 읽기·표시 |
+| [`lib/glossary.ts`](lib/glossary.ts) | 용어 풀이 |
+| [`lib/demo/fixtures.ts`](lib/demo/fixtures.ts) | 첫 화면의 예시 두 개(가상 데이터) |
+
+**그 밖에**
+
+- `*.test.ts`, `*.test.tsx`: 자동 테스트. 검사하는 파일 옆에 있습니다.
+- [`docs/`](docs): 개발 전에 쓴 설계 문서와 작업 계획. 지금 코드와 다른 부분이 있을 수 있습니다.
+- [`.env.example`](.env.example): 필요한 API 키 목록(키 값은 비어 있음)
+- `AGENTS.md`, `.claude/`: AI 코딩 도구 Claude Code용 설정
+
 ## 실행 방법
 
 Node.js 24가 필요합니다.
