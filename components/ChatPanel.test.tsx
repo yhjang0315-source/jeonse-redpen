@@ -17,3 +17,7 @@ test('목록 별표와 제목 표시는 글머리로 바꾸거나 지운다', ()
 test('짝이 없는 별표와 HTML은 글자 그대로 둔다', () => {
   expect(html('2 ** 3 <b>')).toBe('2 ** 3 &lt;b&gt;');
 });
+
+test('한 글자 굵게가 이어져도 각각 굵게 표시한다', () => {
+  expect(html('**갑**구와 **을**구')).toBe('<strong>갑</strong>구와 <strong>을</strong>구');
+});
