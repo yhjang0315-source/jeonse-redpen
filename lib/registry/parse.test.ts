@@ -20,15 +20,47 @@ describe('normalizeRegistry', () => {
     });
     expect(r.owners).toEqual([{ masked: '소유자A', acquiredAt: '2026-10-02' }]);
     expect(r.restrictions.map((x) => x.kind)).toEqual(['가압류']);
-    expect(r.mortgages.map((m) => m.maxClaim)).toEqual([240_000_000, 120_000_000]);
+    expect(r.mortgages.map((m) => m.maxClaim)).toEqual([240_000_000, 120_000_000, null]);
+  });
+
+  it('keeps mortgages whose amount cannot be read or is in foreign currency', () => {
+    const r = normalizeRegistry({
+      mortgages: [
+        { maxClaim: '', line: '을구 1 근저당권설정' },
+        { maxClaim: '미화 500,000달러', line: '을구 2 근저당권설정' },
+        { maxClaim: '', line: '' },
+      ],
+    });
+    expect(r.mortgages).toEqual([
+      { maxClaim: null, line: '을구 1 근저당권설정' },
+      { maxClaim: null, line: '을구 2 근저당권설정' },
+    ]);
+  });
+
+  it('reads registered leases', () => {
+    const r = normalizeRegistry({
+      leases: [
+        { kind: '전세권', deposit: '금100,000,000원', line: '을구 2 전세권설정' },
+        { kind: '임차권', deposit: '', line: '을구 3 주택임차권' },
+        { kind: '지상권', deposit: '', line: '을구 4 지상권설정' },
+      ],
+    });
+    expect(r.leases).toEqual([
+      { kind: '전세권', deposit: 100_000_000, line: '을구 2 전세권설정' },
+      { kind: '임차권', deposit: null, line: '을구 3 주택임차권' },
+    ]);
   });
 
   it('survives garbage', () => {
-    expect(normalizeRegistry(null)).toEqual({ owners: [], restrictions: [], mortgages: [] });
+    expect(normalizeRegistry(null)).toEqual({ owners: [], restrictions: [], mortgages: [], leases: [] });
   });
 });
 
 describe('REGISTRY_SCHEMA', () => {
+  it('requires leases so the model cannot skip them silently', () => {
+    expect(REGISTRY_SCHEMA.required).toContain('leases');
+  });
+
   it('asks for the cause date separately so it is not returned as the receipt date', () => {
     const owner = REGISTRY_SCHEMA.properties.owners.items;
     expect(owner.required).toEqual(['name', 'causeDate', 'receiptNo', 'acquiredAt']);

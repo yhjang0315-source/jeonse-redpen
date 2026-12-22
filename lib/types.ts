@@ -9,7 +9,8 @@ export type SignalId =
   | 'recentTransfer'
   | 'ownerMatch'
   | 'noPrice'
-  | 'multiFamily';
+  | 'multiFamily'
+  | 'lease';
 
 export interface Signal {
   id: SignalId;
@@ -22,10 +23,14 @@ export interface Signal {
 
 export type RestrictionKind = '압류' | '가압류' | '가처분' | '경매개시결정' | '가등기' | '신탁';
 
+export type LeaseKind = '전세권' | '임차권';
+
 export interface RegistryFacts {
   owners: { masked: string; acquiredAt: string /* YYYY-MM-DD */ }[];
   restrictions: { kind: RestrictionKind; line: string }[];
-  mortgages: { maxClaim: number; line: string }[];
+  // 금액이 null이면 AI나 코드가 읽지 못한 것이다. 0원으로 치지 말고 사용자에게 알린다.
+  mortgages: { maxClaim: number | null; line: string }[];
+  leases: { kind: LeaseKind; deposit: number | null; line: string }[];
 }
 
 export interface BuildingInfo {

@@ -13,18 +13,30 @@ export function assess(input: AssessInput): Signal[] {
   const out: Signal[] = [];
 
   // 빚 + 보증금 비율
-  const debt = registry.mortgages.reduce((sum, m) => sum + m.maxClaim, 0);
+  const mortgageSum = registry.mortgages.reduce((sum, m) => sum + (m.maxClaim ?? 0), 0);
+  const leaseSum = registry.leases.reduce((sum, l) => sum + (l.deposit ?? 0), 0);
+  const debt = mortgageSum + leaseSum;
+  // 금액을 못 읽은 빚이 있으면 계산한 비율은 최소값이다. 통과를 주지 않는다.
+  const unread = registry.mortgages.some((m) => m.maxClaim === null) || registry.leases.some((l) => l.deposit === null);
+  const debtLines = [...registry.mortgages, ...registry.leases].map((x) => x.line).filter(Boolean);
+  const sumLine =
+    `근저당 채권최고액 합계 ${formatWon(mortgageSum)}` +
+    (registry.leases.length ? ` + 등기된 다른 세입자 보증금 ${formatWon(leaseSum)}` : '') +
+    ` + 보증금 ${formatWon(deposit)}` +
+    (unread ? ' (읽지 못한 금액은 빠져 있음)' : '');
   if (price) {
     const ratio = (debt + deposit) / price.value;
     const pct = Math.round(ratio * 100);
     // 면적을 모르면 큰 집 거래가 섞여 시세가 높게 나올 수 있어서 통과를 주지 않는다.
     const unsure = ratio <= RATIO_GREEN && price.areaUnknown === true;
-    const level: Level = unsure ? 'yellow' : ratio <= RATIO_GREEN ? 'green' : ratio <= RATIO_YELLOW ? 'yellow' : 'red';
+    const level: Level = unsure || (unread && ratio <= RATIO_YELLOW) ? 'yellow' : ratio <= RATIO_GREEN ? 'green' : ratio <= RATIO_YELLOW ? 'yellow' : 'red';
     out.push({
       id: 'debtRatio',
       level,
-      title: `빚+보증금이 시세의 ${pct}%`,
-      plain: unsure
+      title: `빚+보증금이 시세의 ${pct}%${unread ? ' 이상' : ''}`,
+      plain: unread && level === 'yellow'
+        ? '금액을 읽지 못한 근저당이나 전세금이 있어서, 실제 빚은 계산한 것보다 더 많을 수 있어요.'
+        : unsure
         ? '이 집의 면적을 몰라서 다른 면적의 거래까지 섞어 계산했어요. 실제 시세는 더 낮을 수 있어요.'
         : level === 'green'
           ? '집값에 비해 빚과 보증금 합계가 낮은 편이에요.'
@@ -32,12 +44,14 @@ export function assess(input: AssessInput): Signal[] {
             ? '집값이 조금만 떨어져도 보증금을 다 돌려받기 어려울 수 있어요.'
             : '집이 경매로 넘어가면 보증금 일부를 못 돌려받을 수 있어요.',
       evidence: [
-        ...registry.mortgages.map((m) => m.line),
-        `근저당 채권최고액 합계 ${formatWon(debt)} + 보증금 ${formatWon(deposit)}`,
+        ...debtLines,
+        sumLine,
         `시세 ${formatWon(price.value)} (${price.note})`,
         ...(price.basis === 'official' ? ['기준: 공시가격 추정 (실거래가 없음)'] : []),
       ],
-      todo: unsure
+      todo: unread && level === 'yellow'
+        ? '등기부 을구에서 금액을 직접 확인하고, 빚+보증금이 시세의 70%를 넘지 않는지 다시 계산해 보세요.'
+        : unsure
         ? '동·호수를 정확히 넣어 다시 조회하거나, 부동산에서 같은 면적의 매매 시세를 확인하세요.'
         : level === 'green'
           ? '계약 직전에 등기부를 다시 떼서 새 빚이 생기지 않았는지 확인하세요.'
@@ -48,8 +62,8 @@ export function assess(input: AssessInput): Signal[] {
       id: 'noPrice',
       level: 'yellow',
       title: '시세를 찾지 못했어요',
-      plain: '주변 거래 기록이 없거나 조회에 실패해서 빚+보증금이 집값의 몇 %인지 계산하지 못했어요.',
-      evidence: [`근저당 채권최고액 합계 ${formatWon(debt)} + 보증금 ${formatWon(deposit)}`],
+      plain: '주변 거래 기록이 없거나 조회에 실패해서 빚+보증금이 집값의 몇 %인지 계산하지 못했어요.' + (unread ? ' 금액을 읽지 못한 빚도 있으니 등기부 을구를 직접 확인하세요.' : ''),
+      evidence: [...(unread || registry.leases.length ? debtLines : []), sumLine],
       todo: '부동산 여러 곳에 매매 시세를 물어보고, 빚+보증금이 시세의 70%를 넘지 않는지 직접 계산해 보세요.',
     });
   }
@@ -64,6 +78,23 @@ export function assess(input: AssessInput): Signal[] {
       plain: '집주인의 빚 문제로 집이 묶여 있거나 처분될 수 있다는 뜻이에요.',
       evidence: registry.restrictions.map((r) => r.line),
       todo: '이 기록이 지워지기 전에는 계약하지 않는 것이 안전해요. 꼭 해야 한다면 말소를 계약 조건(특약)으로 넣으세요.',
+    });
+  }
+
+  // 을구에 등기된 다른 세입자
+  if (registry.leases.length) {
+    const unpaid = registry.leases.some((l) => l.kind === '임차권');
+    out.push({
+      id: 'lease',
+      level: unpaid ? 'red' : 'yellow',
+      title: `${[...new Set(registry.leases.map((l) => l.kind))].join(', ')} 등기가 있어요`,
+      plain: unpaid
+        ? '보통 보증금을 돌려받지 못한 세입자가 하는 등기예요. 이 집주인에게 보증금을 못 받은 사람이 있을 수 있어요.'
+        : '다른 세입자가 먼저 등기해 둔 권리예요. 지워지지 않으면 그 사람이 나보다 먼저 보증금을 가져가요.',
+      evidence: registry.leases.map((l) => l.line).filter(Boolean),
+      todo: unpaid
+        ? '왜 등기됐는지, 보증금을 돌려줬는지 확인하세요. 등기가 지워지기 전에는 계약하지 않는 것이 안전해요.'
+        : '잔금을 치르기 전에 등기를 지우는 조건을 특약으로 넣고, 지워졌는지 등기부를 다시 떼서 확인하세요.',
     });
   }
 

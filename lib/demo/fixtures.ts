@@ -34,6 +34,7 @@ export const DEMO_CASES: DemoCase[] = [
       owners: [{ masked: '소유자A', acquiredAt: '2026-10-02' }],
       restrictions: [{ kind: '가압류', line: '갑구 3 가압류 2026년11월3일 청구금액 금30,000,000원 채권자 주식회사가상캐피탈' }],
       mortgages: [{ maxClaim: 156_000_000, line: '을구 1 근저당권설정 2026년10월2일 채권최고액 금156,000,000원 근저당권자 가상은행' }],
+      leases: [],
     },
   },
   {
@@ -56,6 +57,7 @@ export const DEMO_CASES: DemoCase[] = [
       owners: [{ masked: '소유자A', acquiredAt: '2018-04-20' }],
       restrictions: [],
       mortgages: [{ maxClaim: 60_000_000, line: '을구 2 근저당권설정 2018년4월20일 채권최고액 금60,000,000원 근저당권자 가상은행' }],
+      leases: [],
     },
   },
 ];

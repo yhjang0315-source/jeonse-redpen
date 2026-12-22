@@ -21,6 +21,7 @@ function registry(mortgages: number[], extra: Partial<RegistryFacts> = {}): Regi
       maxClaim: m,
       line: `을구 ${i + 1} 근저당권설정 채권최고액 금${m.toLocaleString()}원`,
     })),
+    leases: [],
     ...extra,
   };
 }
@@ -80,6 +81,51 @@ it('never gives a green ratio when the area is unknown', () => {
   const r = find(assess(input({ price })), 'debtRatio')!;
   expect(r.level).toBe('yellow');
   expect(r.plain).toContain('면적');
+});
+
+describe('unreadable amounts and registered leases', () => {
+  const unread = { maxClaim: null, line: '을구 9 근저당권설정' };
+
+  it('never gives a green ratio when a mortgage amount is unreadable', () => {
+    const s = find(assess(input({ registry: registry([], { mortgages: [unread] }) })), 'debtRatio')!;
+    expect(s.level).toBe('yellow');
+    expect(s.title).toContain('이상');
+    expect(s.plain).toContain('금액을 읽지 못한');
+    expect(s.evidence).toContain('을구 9 근저당권설정');
+  });
+
+  it('stays red when the known debt alone is already over the limit', () => {
+    const r = registry([]);
+    const s = find(assess(input({ registry: { ...r, mortgages: [{ maxClaim: 2.4 * EOK, line: '을구 1' }, unread] } })), 'debtRatio')!;
+    expect(s.level).toBe('red');
+    expect(s.title).toContain('이상');
+  });
+
+  it('says so when there is no price either', () => {
+    const s = find(assess(input({ price: null, registry: registry([], { mortgages: [unread] }) })), 'noPrice')!;
+    expect(s.evidence.join(' ')).toContain('을구 9 근저당권설정');
+    expect(s.plain).toContain('금액을 읽지 못한');
+  });
+
+  it('임차권 → red and its deposit counts as debt', () => {
+    const leases = [{ kind: '임차권' as const, deposit: 1.2 * EOK, line: '을구 3 주택임차권' }];
+    const r = assess(input({ registry: registry([1.2 * EOK], { leases }) }));
+    expect(find(r, 'lease')?.level).toBe('red');
+    // (1.2억 + 1.2억 + 1.2억) / 4억 = 90%
+    expect(find(r, 'debtRatio')?.title).toContain('90%');
+    expect(find(r, 'debtRatio')?.evidence).toContain('을구 3 주택임차권');
+  });
+
+  it('전세권 → yellow, unreadable deposit blocks green', () => {
+    const leases = [{ kind: '전세권' as const, deposit: null, line: '을구 2 전세권설정' }];
+    const r = assess(input({ registry: registry([], { leases }) }));
+    expect(find(r, 'lease')?.level).toBe('yellow');
+    expect(find(r, 'debtRatio')?.level).toBe('yellow');
+  });
+
+  it('no leases → no lease signal', () => {
+    expect(find(assess(input()), 'lease')).toBeUndefined();
+  });
 });
 
 describe('other signals', () => {
