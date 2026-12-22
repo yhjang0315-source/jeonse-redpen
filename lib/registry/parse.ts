@@ -6,7 +6,7 @@ const KINDS: RestrictionKind[] = ['압류', '가압류', '가처분', '경매개
 export const REGISTRY_PROMPT = `다음 문서가 부동산 등기사항전부증명서인지 확인하고, 맞다면 아래 항목을 JSON으로 뽑으세요. 없는 항목은 빈 배열. 추측하지 말고 문서에 있는 것만.
 - isRegistry: 부동산 등기사항전부증명서이면 true
 - includesCancelled: 제목에 "말소사항 포함"이 있으면 true
-- owners: 갑구의 현재 소유자(또는 공유자)마다 { name: 실제 이름 대신 순서대로 "소유자A", "소유자B", acquiredAt: 그 소유권 등기의 접수일 YYYY-MM-DD }
+- owners: 갑구의 현재 소유자(또는 공유자)마다 { name: 실제 이름 대신 순서대로 "소유자A", "소유자B", causeDate: 등기원인 칸의 날짜(매매 등 계약일) YYYY-MM-DD, receiptNo: 접수 칸의 접수번호(예: "제12345호"), acquiredAt: 접수 칸에서 그 접수번호와 함께 적힌 접수일 YYYY-MM-DD(등기원인 날짜가 아님) }
 - restrictions: 갑구의 압류, 가압류, 가처분, 경매개시결정, 가등기, 신탁 등기마다 { kind: 그중 하나, line: 해당 등기의 원문 한 줄 요약(순위번호 포함) }
 - mortgages: 을구의 근저당권마다 { maxClaim: 채권최고액 원문 그대로(예: "금240,000,000원"), line: 원문 한 줄 요약(순위번호 포함) }`;
 
@@ -17,7 +17,17 @@ export const REGISTRY_SCHEMA = {
     includesCancelled: { type: 'boolean' },
     owners: {
       type: 'array',
-      items: { type: 'object', properties: { name: { type: 'string' }, acquiredAt: { type: 'string' } }, required: ['name', 'acquiredAt'] },
+      // causeDate와 receiptNo는 쓰지 않는다. 따로 묻지 않으면 AI가 등기원인 날짜를 접수일로 답할 때가 있다.
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+          causeDate: { type: 'string' },
+          receiptNo: { type: 'string' },
+          acquiredAt: { type: 'string' },
+        },
+        required: ['name', 'causeDate', 'receiptNo', 'acquiredAt'],
+      },
     },
     restrictions: {
       type: 'array',

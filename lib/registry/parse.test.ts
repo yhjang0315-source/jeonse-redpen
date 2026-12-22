@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkRegistryText, normalizeRegistry } from './parse';
+import { checkRegistryText, normalizeRegistry, REGISTRY_SCHEMA } from './parse';
 
 describe('normalizeRegistry', () => {
   it('converts money strings and drops unknown kinds and bad dates', () => {
@@ -25,6 +25,14 @@ describe('normalizeRegistry', () => {
 
   it('survives garbage', () => {
     expect(normalizeRegistry(null)).toEqual({ owners: [], restrictions: [], mortgages: [] });
+  });
+});
+
+describe('REGISTRY_SCHEMA', () => {
+  it('asks for the cause date separately so it is not returned as the receipt date', () => {
+    const owner = REGISTRY_SCHEMA.properties.owners.items;
+    expect(owner.required).toEqual(['name', 'causeDate', 'receiptNo', 'acquiredAt']);
+    expect(Object.keys(owner.properties)).toEqual(owner.required);
   });
 });
 
