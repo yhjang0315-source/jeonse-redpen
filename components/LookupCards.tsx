@@ -25,7 +25,7 @@ export function LookupCards({ lookup }: { lookup: Lookup }) {
           {price ? `${formatWon(price.value)} (${price.note})` : failures.includes('price') ? '조회 실패, 직접 확인' : '거래 기록 없음'}
         </dd>
       </dl>
-      <p className="source">출처: 국토교통부 건축물대장·실거래가·공시가격 (공공데이터포털)</p>
+      <p className="source">출처: 국토교통부 건축물대장·실거래가 (공공데이터포털){price?.basis === 'official' && ', 공시가격 (VWorld)'}</p>
     </div>
   );
 }
