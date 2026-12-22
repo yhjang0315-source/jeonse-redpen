@@ -52,6 +52,15 @@ describe('POST /api/chat', () => {
     expect(res.status).toBe(200);
   });
 
+  it('cuts very long AI answers in history instead of blocking the chat', async () => {
+    const res = await POST(req([
+      { role: 'model', text: 'a'.repeat(5000) },
+      { role: 'user', text: '다음 질문' },
+    ]));
+    expect(res.status).toBe(200);
+    expect(ask.mock.calls[0][1][0].text).toHaveLength(4000);
+  });
+
   it('malformed JSON → 400', async () => {
     const r = new Request('http://x/api/chat', { method: 'POST', body: '{oops' });
     expect((await POST(r)).status).toBe(400);

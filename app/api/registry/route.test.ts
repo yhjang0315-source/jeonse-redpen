@@ -108,6 +108,13 @@ describe('POST /api/registry', () => {
     expect(ask).not.toHaveBeenCalled();
   });
 
+  it('co-owned home: unmatched name asks to check instead of claiming a mismatch', async () => {
+    extract.mockResolvedValue(sample.replace('소유자 김가상', '공유자 지분 2분의 1 김가상'));
+    const body = await (await POST(req({ contractName: '박가상' }))).json();
+    expect(body.status).toBe('ok');
+    expect(body.ownerMatch).toBeNull();
+  });
+
   it('AI failure → friendly error', async () => {
     extract.mockResolvedValue(sample);
     ask.mockRejectedValue(new Error('429'));

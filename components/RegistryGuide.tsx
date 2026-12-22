@@ -8,6 +8,8 @@ export interface RegistryResult {
   ownerMatch: boolean | null;
 }
 
+const MAX_BYTES = 4 * 1024 * 1024; // 서버(app/api/registry)와 같은 한도
+
 type Status = { kind: 'idle' } | { kind: 'busy' } | { kind: 'error'; message: string } | { kind: 'consent'; file: File };
 
 export function RegistryGuide({
@@ -24,6 +26,10 @@ export function RegistryGuide({
   const [over, setOver] = useState(false);
 
   async function upload(file: File, imageConsent = false) {
+    if (file.size > MAX_BYTES) {
+      setStatus({ kind: 'error', message: '4MB 이하 PDF만 올릴 수 있어요.' });
+      return;
+    }
     setStatus({ kind: 'busy' });
     const fd = new FormData();
     fd.append('file', file);
@@ -89,13 +95,17 @@ export function RegistryGuide({
         <input type="file" accept="application/pdf,.pdf" className="sr-only" onChange={(e) => pick(e.target.files)} />
         {status.kind === 'busy' ? '등기부를 읽고 있어요…' : '저장한 등기부 PDF를 여기에 끌어다 놓거나 눌러서 고르세요'}
       </label>
-      <p className="step-hint">올린 파일은 분석에만 쓰고 저장하지 않아요. 이름과 주민번호는 가린 뒤 AI에 보내요.</p>
+      <p className="step-hint">
+        PDF는 4MB까지 올릴 수 있어요. 이 서비스는 파일을 저장하지 않아요. 이름과 주민번호는 가린 뒤 AI(Google Gemini)에 보내고, 주소와 금액은
+        그대로 보내요. 보낸 내용은 Google의 서비스 개선에 쓰일 수 있어요.
+      </p>
 
       {status.kind === 'error' && <p className="notice error">{status.message}</p>}
       {status.kind === 'consent' && (
         <div className="notice">
           <p>
-            이 PDF에서는 이름을 자동으로 가릴 수 없어요. 그대로 AI(Google Gemini)에 보내 읽어도 될까요? 주민번호는 가능한 만큼 가린 뒤 보내요.
+            이 PDF에서는 이름을 자동으로 가릴 수 없어요. 이름과 주민번호 앞자리가 보이는 채로 AI(Google Gemini)에 보내도 될까요? 보낸 내용은
+            Google의 서비스 개선에 쓰일 수 있어요.
           </p>
           <div className="btn-row">
             <button className="btn" type="button" onClick={() => upload(status.file, true)}>

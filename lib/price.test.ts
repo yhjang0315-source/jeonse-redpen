@@ -21,7 +21,10 @@ describe('pickMarketPrice', () => {
   });
 
   it('unknown area uses all trades', () => {
-    expect(pickMarketPrice([t(50, 2 * EOK)], null, null)!.value).toBe(2 * EOK);
+    const p = pickMarketPrice([t(50, 2 * EOK)], null, null)!;
+    expect(p.value).toBe(2 * EOK);
+    expect(p.areaUnknown).toBe(true);
+    expect(p.note).not.toContain('비슷한 면적');
   });
 
   it('nothing → null', () => {

@@ -40,6 +40,7 @@ export interface PriceBasis {
   value: number;
   basis: 'trade' | 'official';
   note: string;
+  areaUnknown?: boolean; // 면적을 몰라 모든 면적의 거래로 계산함
 }
 
 export interface AssessInput {

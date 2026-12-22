@@ -17,13 +17,16 @@ export function assess(input: AssessInput): Signal[] {
   if (price) {
     const ratio = (debt + deposit) / price.value;
     const pct = Math.round(ratio * 100);
-    const level: Level = ratio <= RATIO_GREEN ? 'green' : ratio <= RATIO_YELLOW ? 'yellow' : 'red';
+    // 면적을 모르면 큰 집 거래가 섞여 시세가 높게 나올 수 있어서 통과를 주지 않는다.
+    const unsure = ratio <= RATIO_GREEN && price.areaUnknown === true;
+    const level: Level = unsure ? 'yellow' : ratio <= RATIO_GREEN ? 'green' : ratio <= RATIO_YELLOW ? 'yellow' : 'red';
     out.push({
       id: 'debtRatio',
       level,
       title: `빚+보증금이 시세의 ${pct}%`,
-      plain:
-        level === 'green'
+      plain: unsure
+        ? '이 집의 면적을 몰라서 다른 면적의 거래까지 섞어 계산했어요. 실제 시세는 더 낮을 수 있어요.'
+        : level === 'green'
           ? '집값에 비해 빚과 보증금 합계가 낮은 편이에요.'
           : level === 'yellow'
             ? '집값이 조금만 떨어져도 보증금을 다 돌려받기 어려울 수 있어요.'
@@ -34,8 +37,9 @@ export function assess(input: AssessInput): Signal[] {
         `시세 ${formatWon(price.value)} (${price.note})`,
         ...(price.basis === 'official' ? ['기준: 공시가격 추정 (실거래가 없음)'] : []),
       ],
-      todo:
-        level === 'green'
+      todo: unsure
+        ? '동·호수를 정확히 넣어 다시 조회하거나, 부동산에서 같은 면적의 매매 시세를 확인하세요.'
+        : level === 'green'
           ? '계약 직전에 등기부를 다시 떼서 새 빚이 생기지 않았는지 확인하세요.'
           : '보증금을 낮추거나 전세보증보험 가입이 되는지 먼저 확인하세요.',
     });

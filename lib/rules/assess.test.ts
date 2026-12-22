@@ -75,6 +75,13 @@ describe('debtRatio', () => {
   });
 });
 
+it('never gives a green ratio when the area is unknown', () => {
+  const price = { value: 10 * EOK, basis: 'trade' as const, note: '전체 면적', areaUnknown: true };
+  const r = find(assess(input({ price })), 'debtRatio')!;
+  expect(r.level).toBe('yellow');
+  expect(r.plain).toContain('면적');
+});
+
 describe('other signals', () => {
   it('가압류 → restriction red', () => {
     const r = assess(

@@ -41,6 +41,8 @@ export async function POST(request: Request) {
     // 소유자 이름을 못 찾으면 가릴 수 없으니, 동의 없이 보내지 않는다.
     if (names.length === 0 && !consent) return Response.json({ status: 'needsImageConsent' });
     ownerMatch = namesMatch(names, String(form.get('contractName') ?? ''));
+    // 공유자 중 일부를 못 읽었을 수 있어서, 공동 소유면 "다르다"고 단정하지 않는다.
+    if (ownerMatch === false && text.replace(/\s/g, '').includes('공유자')) ownerMatch = null;
     prompt += `\n\n---\n${maskPersonal(text, names)}`;
   } else {
     // 이미지 PDF는 가릴 수 없어서 사용자가 동의할 때만 원본을 보낸다.

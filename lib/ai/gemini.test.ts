@@ -56,6 +56,12 @@ describe('gemini fallback', () => {
     }
   });
 
+  it('caps the length of a chat answer', async () => {
+    generateContent.mockResolvedValueOnce({ text: '답' });
+    await askText('s', [{ role: 'user', text: 'q' }]);
+    expect(generateContent.mock.calls[0][0].config.maxOutputTokens).toBeGreaterThan(0);
+  });
+
   it('sets a per-call timeout', async () => {
     generateContent.mockResolvedValueOnce({ text: 'null' });
     await askJson('p', {});

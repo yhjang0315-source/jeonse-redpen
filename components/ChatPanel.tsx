@@ -62,7 +62,7 @@ export function ChatPanel({ signals, facts }: { signals: Signal[]; facts: object
         <label className="sr-only" htmlFor="chat-input">
           질문
         </label>
-        <input id="chat-input" className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="궁금한 점을 적어 주세요" />
+        <input id="chat-input" className="input" value={text} maxLength={500} onChange={(e) => setText(e.target.value)} placeholder="궁금한 점을 적어 주세요" />
         <button className="btn" type="submit" disabled={busy || !text.trim()} style={{ marginTop: 6 }}>
           묻기
         </button>

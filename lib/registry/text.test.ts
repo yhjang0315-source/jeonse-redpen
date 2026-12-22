@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { findOwnerNames, hasTextLayer, maskPersonal, namesMatch } from './text';
+import { extractPdfText, findOwnerNames, hasTextLayer, maskPersonal, namesMatch } from './text';
 
 const sample = readFileSync(new URL('./__fixtures__/sample.txt', import.meta.url), 'utf8');
 
@@ -12,6 +12,31 @@ describe('registry text', () => {
   it('finds co-owners with 지분', () => {
     const t = '공유자 지분 2분의 1 이가상 900101-******* 공유자 지분 2분의 1 박가상 910202-*******';
     expect(findOwnerNames(t)).toEqual(['이가상', '박가상']);
+  });
+
+  it('finds every co-owner when 공유자 is written only once', () => {
+    const t = '공유자 지분 2분의 1 이가상 900101-******* 가상시 예시로 1 지분 2분의 1 박가상 910202-******* 가상시 예시로 2';
+    expect(findOwnerNames(t)).toEqual(['이가상', '박가상']);
+  });
+
+  it('masks a debtor who is not the owner and has no resident number', () => {
+    const m = maskPersonal('채권최고액 금240,000,000원 채무자 정가상 가상시 예시로 3 근저당권자 가상은행', ['김가상']);
+    expect(m).not.toContain('정가상');
+    expect(m).toContain('채무자 개인');
+    expect(m).toContain('가상은행');
+  });
+
+  it('keeps the owner label when the debtor is the owner', () => {
+    expect(maskPersonal('채무자 김가상 가상시', ['김가상'])).toBe('채무자 소유자A 가상시');
+  });
+
+  it('leaves the PDF bytes usable after reading the text', async () => {
+    const pdf = new TextEncoder().encode(
+      '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF',
+    );
+    const size = pdf.byteLength;
+    await extractPdfText(pdf);
+    expect(pdf.byteLength).toBe(size);
   });
 
   it('masks names and resident numbers', () => {

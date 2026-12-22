@@ -26,7 +26,8 @@ export function pickMarketPrice(trades: Trade[], areaM2: number | null, official
     return {
       value: median(similar.map((t) => t.price)),
       basis: 'trade',
-      note: `최근 12개월 같은 동 비슷한 면적 매매 ${similar.length}건 중앙값`,
+      note: `최근 12개월 같은 동 ${areaM2 === null ? '모든 면적' : '비슷한 면적'} 매매 ${similar.length}건 중앙값`,
+      ...(areaM2 === null && { areaUnknown: true }),
     };
   }
   if (official) {

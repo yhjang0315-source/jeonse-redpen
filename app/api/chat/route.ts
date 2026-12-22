@@ -25,13 +25,14 @@ export async function POST(request: Request) {
     return Response.json({ error: '요청 형식이 올바르지 않아요.' }, { status: 400 });
   }
   const { signals, facts } = body;
-  const messages = Array.isArray(body.messages) ? body.messages.slice(-MAX_MESSAGES) : [];
+  const messages = (Array.isArray(body.messages) ? body.messages.slice(-MAX_MESSAGES) : []).map((m) =>
+    m?.role === 'model' && typeof m.text === 'string' ? { ...m, text: m.text.slice(0, MAX_MODEL_TEXT) } : m,
+  );
   if (messages.length === 0) {
     return Response.json({ error: '질문을 입력해 주세요.' }, { status: 400 });
   }
   const tooLong = (m: Msg) =>
-    typeof m?.text !== 'string' ||
-    (m.role === 'user' ? m.text.length > MAX_TEXT : m.role === 'model' ? m.text.length > MAX_MODEL_TEXT : true);
+    typeof m?.text !== 'string' || (m.role === 'user' ? m.text.length > MAX_TEXT : m.role !== 'model');
   if (messages.some(tooLong)) {
     return Response.json({ error: `질문은 ${MAX_TEXT}자 이내로 적어 주세요.` }, { status: 400 });
   }
