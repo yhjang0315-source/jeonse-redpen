@@ -19,15 +19,20 @@ export function findOwnerNames(text: string): string[] {
   return [...text.matchAll(OWNER_RE)].map((m) => m[1]);
 }
 
+const ORG_RE = /(?:은행|금고|조합|공사|공단|보험|캐피탈|카드|건설|회사)$/;
+
 export function maskPersonal(text: string, names: string[]): string {
   // 소유자 외에도 주민번호 바로 앞의 사람 이름(채권자 등)은 모두 가린다.
+  const others = new Set([...text.matchAll(/([가-힣]{2,5})\s+\d{6}-[\d*]{7}/g)].map((m) => m[1]).filter((n) => !names.includes(n)));
   let out = text.replace(/[가-힣]{2,5}(\s+\d{6}-[\d*]{7})/g, (m, rrn: string) =>
     names.some((n) => m.startsWith(n)) ? m : `개인${rrn}`,
   );
   out = out.replace(/\d{6}-[\d*]{7}/g, '******-*******');
-  // 채무자는 주민번호 없이 이름만 나온다. 소유자와 같으면 아래에서 소유자 표시로 바꾼다.
-  out = out.replace(/(채무자\s+)(?!주식회사|유한회사)([가-힣]{2,5})(?![가-힣])/g, (m, label: string, name: string) =>
-    names.includes(name) ? m : `${label}개인`,
+  // 같은 사람이 요약 페이지 등에 주민번호 없이 다시 나온다.
+  for (const n of others) out = out.replace(new RegExp(`(?<![가-힣])${n}(?![가-힣])`, 'g'), '개인');
+  // 채무자 등은 주민번호 없이 이름만 나온다. 소유자와 같으면 아래에서 소유자 표시로 바꾼다.
+  out = out.replace(/((?:채무자|채권자|전세권자|임차권자|근저당권자)\s+)(?!주식회사|유한회사)([가-힣]{2,5})(?![가-힣])/g, (m, label: string, name: string) =>
+    names.includes(name) || ORG_RE.test(name) ? m : `${label}개인`,
   );
   names.forEach((name, i) => {
     out = out.split(name).join(`소유자${String.fromCharCode(65 + i)}`);

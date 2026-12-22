@@ -6,7 +6,7 @@ const MODELS = [...new Set([MODEL, 'gemini-3.1-flash-lite', 'gemini-3.5-flash'])
 const MAX_TRIES = 6;
 const TIMEOUT_MS = 20_000;
 const FILE_TIMEOUT_MS = 35_000; // 이미지 PDF를 통째로 보낼 때는 더 오래 걸린다.
-const MAX_ANSWER_TOKENS = 2048;
+const MAX_ANSWER_TOKENS = 8192; // 생각하는 데 쓰는 토큰도 포함된다.
 const BUDGET_MS = 55_000; // 라우트 maxDuration(60초) 안에서 끝낸다.
 
 function client() {

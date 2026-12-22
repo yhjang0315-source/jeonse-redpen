@@ -115,6 +115,12 @@ describe('POST /api/registry', () => {
     expect(body.ownerMatch).toBeNull();
   });
 
+  it('sole owner: summary page wording does not hide a name mismatch', async () => {
+    extract.mockResolvedValue(`${sample} 주요 등기사항 요약 유효한 지분을 가진 소유자 혹은 공유자 현황을 표시합니다`);
+    const body = await (await POST(req({ contractName: '박가상' }))).json();
+    expect(body.ownerMatch).toBe(false);
+  });
+
   it('AI failure → friendly error', async () => {
     extract.mockResolvedValue(sample);
     ask.mockRejectedValue(new Error('429'));

@@ -26,6 +26,17 @@ describe('registry text', () => {
     expect(m).toContain('가상은행');
   });
 
+  it('masks a name everywhere once it appears with a resident number', () => {
+    const m = maskPersonal('전세권자 한가상 700101-******* 주요 등기사항 요약 전세권설정 한가상', []);
+    expect(m).not.toContain('한가상');
+  });
+
+  it('masks right holders without a resident number, but keeps companies', () => {
+    const m = maskPersonal('임차권자 한가상 가상시 근저당권자 주식회사가상은행', []);
+    expect(m).not.toContain('한가상');
+    expect(m).toContain('주식회사가상은행');
+  });
+
   it('keeps the owner label when the debtor is the owner', () => {
     expect(maskPersonal('채무자 김가상 가상시', ['김가상'])).toBe('채무자 소유자A 가상시');
   });
